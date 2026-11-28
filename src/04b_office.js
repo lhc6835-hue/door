@@ -70,9 +70,9 @@ Art.drawSaw = function (ctx, o, t) {
   for (let i = ph; i < 12; i += 2) { ctx.fillRect(X + i, Y, 1, 1); ctx.fillRect(X + i, Y + 11, 1, 1); ctx.fillRect(X, Y + i, 1, 1); ctx.fillRect(X + 11, Y + i, 1, 1); }
 };
 Art.drawLift = function (ctx, o) {
-  const X = Math.round(o.x), Y = Math.round(o.y), W = o.w;
-  ctx.fillStyle = '#e8edf2'; ctx.fillRect(X, Y, W, 2);
-  ctx.fillStyle = '#9aa6b2'; ctx.fillRect(X, Y + 2, W, 4);
+  const X = Math.round(o.x), Y = Math.round(o.y), W = o.w, brass = Art.theme === 'clock';
+  ctx.fillStyle = brass ? '#f0cf7a' : '#e8edf2'; ctx.fillRect(X, Y, W, 2);
+  ctx.fillStyle = brass ? '#9c7629' : '#9aa6b2'; ctx.fillRect(X, Y + 2, W, 4);
   ctx.fillStyle = '#f2c94c';
   for (let i = 1; i < W - 1; i += 4) ctx.fillRect(X + i, Y + 3, 2, 2);
 };

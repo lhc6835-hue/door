@@ -7,6 +7,7 @@ const SFX_CFG = {
   flip: { v: 0.4 }, gust: { v: 0.55 }, syll: { v: 0.32 }, caught: { v: 0.55 },
   select: { v: 0.35 }, ok: { v: 0.4 },
   ding: { v: 0.4 }, tick: { v: 0.35 }, toggle: { v: 0.4 }, dark: { v: 0.35 }, copy: { v: 0.35 }, walljump: { v: 0.45 },
+  tock: { v: 0.25 }, grab: { v: 0.35 }, windup: { v: 0.4 },
   icicle: { v: 0.4 }, boing: { v: 0.35, r: [0.95, 1.1] }, thud: { v: 0.2, gap: 0.15 }, freeze: { v: 0.45 },
   // air-conditioner vents reuse the gust/power-down samples, much quieter and never stacked
   venton: { v: 0.1, src: 'gust', gap: 0.5 }, ventoff: { v: 0.08, src: 'dark', gap: 0.5 },

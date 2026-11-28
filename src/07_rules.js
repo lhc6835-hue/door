@@ -500,3 +500,122 @@ Object.assign(RULES, {
   // heavy snowfall: you float
   floaty: () => makeRule({ gravMul: 0.42, fallMul: 0.5, jumpV: 250 }),
 });
+
+// ---------- chapter 4 rules ----------
+const HUDX = {
+  metronome(ctx, y, k, tick) {
+    // a little pendulum swinging with the beat
+    HUD.plate(ctx, 8, y, 30, 14);
+    const a = Math.sin(k * Math.PI) * 0.6 * (tick ? 1 : -1);
+    ctx.fillStyle = '#d4a84a';
+    for (let s = 0; s < 9; s++) ctx.fillRect(Math.round(23 + Math.sin(a) * s), Math.round(y + 3 + Math.cos(a) * s), 1, 1);
+    ctx.fillRect(Math.round(22 + Math.sin(a) * 9), Math.round(y + 2 + Math.cos(a) * 9), 3, 2);
+  },
+};
+Object.assign(RULES, {
+  // tick-tock: you jump by yourself on every beat
+  autojump: (beat = 0.85) => makeRule({
+    beat, t: 0, n: 0,
+    canJump() { return false; }, onJumpDenied() {},
+    update(G, dt) {
+      const p = G.player;
+      if (p.dead || G.exit) return;
+      this.t += dt;
+      if (this.t >= this.beat) {
+        this.t -= this.beat; this.n++;
+        Sfx.play('tock');
+        if (p.grounded) { p.doJump(G, 330); p.jumping = false; Sfx.play('jump'); }
+      }
+    },
+    onRespawn() { this.t = 0; },
+    hud(ctx, G, y) { HUDX.metronome(ctx, y, this.t / this.beat, this.n % 2); },
+  }),
+
+  // metronome: the two kinds of blocks swap on every beat
+  beat: (period = 0.9) => makeRule({
+    period, t: 0, n: 0,
+    update(G, dt) {
+      if (G.player.dead || G.exit) return;
+      this.t += dt;
+      if (this.t >= this.period) { this.t -= this.period; this.n++; G.toggleAB(); Sfx.play('tock'); }
+    },
+    onRespawn(G) { this.t = 0; G.level.tog = 'a'; G.level.phase.clear(); },
+    hud(ctx, G, y) {
+      HUDX.metronome(ctx, y, this.t / this.period, this.n % 2);
+      const on = G.level.tog === 'a';
+      ctx.fillStyle = on ? '#5b8def' : 'rgba(91,141,239,0.3)'; ctx.fillRect(42, y + 3, 7, 7);
+      ctx.fillStyle = !on ? '#ef6a5b' : 'rgba(239,106,91,0.3)'; ctx.fillRect(51, y + 3, 7, 7);
+    },
+  }),
+
+  // counter-rotation: every jump runs the clockwork backwards
+  reverse: () => makeRule({
+    dir: 1,
+    timeScale() { return this.dir; },
+    onJump() { this.dir = -this.dir; Sfx.play('tock'); },
+    onRespawn() { this.dir = 1; },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 30, 12);
+      ctx.fillStyle = '#d4a84a';
+      const a0 = G.level.clock * 3;
+      for (let i = 0; i < 6; i++) { const a = a0 + i * 0.7; ctx.fillRect(Math.round(23 + Math.cos(a) * 4), Math.round(y + 6 + Math.sin(a) * 4), 1, 1); }
+      ctx.fillStyle = this.dir > 0 ? '#7ee08a' : '#ff8a7a'; ctx.fillRect(31, y + 3, 2, 6);
+    },
+  }),
+
+  // in the air the world slows down; on the ground it races
+  airslow: () => makeRule({
+    timeScale(G) { const p = G.player; return p.dead ? 1 : p.grounded ? 1.6 : 0.35; },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 30, 12);
+      const g = G.player.grounded;
+      ctx.fillStyle = g ? '#ff8a7a' : '#7ee08a';
+      ctx.fillRect(14, y + 4, g ? 16 : 4, 4);
+    },
+  }),
+
+  // wind-up: you run down; keys wind you back up
+  windup: (drain = 0.12) => makeRule({
+    drain, energy: 1, speedMul: 1, stop: 0,
+    update(G, dt) {
+      const p = G.player;
+      if (p.dead || G.exit) return;
+      this.energy = Math.max(0, this.energy - this.drain * dt);
+      this.speedMul = 0.55 + 0.45 * this.energy;
+      if (this.energy <= 0) { p.frozen = true; this.stop += dt; if (this.stop > 0.6) G.kill('windup'); }
+    },
+    onPickup(G, it) { if (it.type === 'k') { this.energy = 1; it.back = 6; Sfx.play('windup'); } },
+    onCheckpoint() { this.energy = 1; },
+    onRespawn(G) { this.energy = 1; this.stop = 0; G.player.frozen = false; G.level.items.forEach(i => (i.taken = false)); },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 58, 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(13, y + 4, 48, 4);
+      ctx.fillStyle = this.energy < 0.3 ? '#ff8a7a' : '#d4a84a'; ctx.fillRect(13, y + 4, Math.round(this.energy * 48), 4);
+    },
+  }),
+
+  // hourglass: gravity turns over on its own
+  autoflip: (period = 2.6) => makeRule({
+    period, t: 0,
+    update(G, dt) {
+      const p = G.player;
+      if (p.dead || G.exit) return;
+      this.t += dt;
+      if (this.t >= this.period) {
+        this.t = 0;
+        p.gdir = -p.gdir; p.vy = 30 * p.gdir; p.grounded = false; p.on = null;
+        Sfx.play('flip'); FX.sparkle(p.cx, p.cy, 10, '#ffe29a', 60);
+      }
+    },
+    onRespawn() { this.t = 0; },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 30, 14);
+      const k = this.t / this.period, warn = this.period - this.t < 0.7;
+      ctx.fillStyle = '#d4a84a'; ctx.fillRect(17, y + 2, 11, 1); ctx.fillRect(17, y + 11, 11, 1);
+      ctx.fillStyle = warn && Math.floor(G.time * 10) % 2 ? '#ff8a7a' : '#f0d9a0';
+      const top = Math.round((1 - k) * 4), bot = Math.round(k * 4);
+      ctx.fillRect(19, y + 7 - top, 7, top); ctx.fillRect(19, y + 11 - bot, 7, bot);
+      ctx.fillRect(22, y + 6, 1, 2);
+    },
+  }),
+});

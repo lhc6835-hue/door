@@ -13,6 +13,7 @@ const GF = { grassTop: '#9ddc6e', grass: '#76c158', grassEdge: '#5ba547', dirt: 
 Art.drawGround = function (x, L, tx, ty) {
   if (Art.theme === 'office') return Art.officeGround(x, L, tx, ty);
   if (Art.theme === 'winter') return Art.winterGround(x, L, tx, ty);
+  if (Art.theme === 'clock') return Art.clockGround(x, L, tx, ty);
   const X = tx * TILE, Y = ty * TILE;
   const S = (a, b) => L.isGroundArt(tx + a, ty + b);
   const n = S(0, -1), s = S(0, 1), w = S(-1, 0), e = S(1, 0);
@@ -41,6 +42,7 @@ Art.drawGround = function (x, L, tx, ty) {
 Art.drawPlank = function (x, L, tx, ty) {
   if (Art.theme === 'office') return Art.officePlank(x, L, tx, ty);
   if (Art.theme === 'winter') return Art.winterPlank(x, L, tx, ty);
+  if (Art.theme === 'clock') return Art.clockPlank(x, L, tx, ty);
   const X = tx * TILE, Y = ty * TILE;
   const w = L.char(tx - 1, ty) === '=', e = L.char(tx + 1, ty) === '=';
   const P = (i, j, c) => { x.fillStyle = c; x.fillRect(X + i, Y + j, 1, 1); };
@@ -286,6 +288,7 @@ Art.bee = [0, 1].map(f => outline(spriteFromMap(f ? [
 Art.decorFor = function (L) {
   if (Art.theme === 'office') return Art.officeDecor(L);
   if (Art.theme === 'winter') return Art.winterDecor(L);
+  if (Art.theme === 'clock') return Art.clockDecor(L);
   const list = [];
   const cols = [['#ff8fab', '#ffd1dc'], ['#ffd166', '#fff1b8'], ['#ffffff', '#ffe9a8']];
   for (let ty = 0; ty < L.h; ty++)
@@ -299,6 +302,7 @@ Art.decorFor = function (L) {
 Art.drawDecor = function (ctx, d, t, wind) {
   if (d.type === 'plant' || d.type === 'bin') return Art.drawOfficeDecor(ctx, d);
   if (d.type === 'pile' || d.type === 'post') return Art.drawWinterDecor(ctx, d);
+  if (d.type === 'cog') return Art.drawClockDecor(ctx, d, t);
   const sway = Math.sin(t * 2 + d.ph) * 0.6 - wind * 2.2;
   if (d.type === 'tuft') {
     for (let j = 0; j < d.h; j++) {
@@ -389,6 +393,7 @@ const BG = { W: 640 };
 BG.draw = function (ctx, camX, camY, L, t) {
   if (L && L.def.theme === 'office') return BGO.draw(ctx, camX, camY, L, t);
   if (L && L.def.theme === 'winter') return BGW.draw(ctx, camX, camY, L, t);
+  if (L && L.def.theme === 'clock') return BGC.draw(ctx, camX, camY, L, t);
   ctx.drawImage(BG.sky, 0, 0);
   const bottom = L ? L.h * TILE - VH : 0;
   const dy = f => (bottom - camY) * f;

@@ -106,6 +106,12 @@ const Game = {
       this.updateWinter(dt);
       R.update(this, dt);
       p.step(this, inp, dt);
+      if (!p.dead && !p.hang && p.grabCd <= 0 && !p.grounded)
+        for (const sw of L.swings) {
+          if (sw === p.lastSwing) continue; // no re-grabbing the pendulum you just let go of
+          const dx = sw.bx - p.cx, dy = sw.by - (p.y + 3);
+          if (dx * dx + dy * dy < 14 * 14) { p.hang = sw; Sfx.play('grab'); break; }
+        }
       if (L.def.wrap) {
         const W = L.w * TILE;
         if (p.cx < 0) { p.x += W; p.px += W; } else if (p.cx >= W) { p.x -= W; p.px -= W; }
@@ -198,10 +204,21 @@ const Game = {
     L.clock += dt * sc;
     for (const o of L.plats) {
       o.px = o.x; o.py = o.y;
+      if (o.orbit) {
+        const wh = o.orbit.wh, a = TAU * (L.clock / wh.period + wh.ph + o.orbit.k / wh.n);
+        o.x = wh.cx + Math.cos(a) * wh.r - o.w / 2; o.y = wh.cy + Math.sin(a) * wh.r - 3;
+        continue;
+      }
       if (o.period) {
         const k = 0.5 - 0.5 * Math.cos(TAU * (L.clock / o.period + o.phase));
         o.x = o.x0 + o.dx * k; o.y = o.y0 + o.dy * k;
       }
+    }
+    for (const sw of L.swings) {
+      const a = sw.amp * Math.sin(TAU * (L.clock / sw.period + sw.ph));
+      const nx = sw.px + Math.sin(a) * sw.len, ny = sw.py + Math.cos(a) * sw.len;
+      if (dt > 0) { sw.vx = (nx - sw.bx) / dt; sw.vy = (ny - sw.by) / dt; }
+      sw.bx = nx; sw.by = ny;
     }
     for (const o of L.saws) {
       const k = 0.5 - 0.5 * Math.cos(TAU * (L.clock / o.period + o.phase));
@@ -388,6 +405,8 @@ const Game = {
       else Art.drawLift(ctx, o);
     }
     for (const o of L.saws) Art.drawSaw(ctx, o, L.clock);
+    for (const wh of L.wheels) Art.drawWheel(ctx, wh, t, L.clock);
+    for (const sw of L.swings) Art.drawPendulum(ctx, sw);
     for (const h of L.heaters) Art.drawHeater(ctx, h, t);
     for (const k of L.icicles) if (k.state !== 'gone') Art.drawIcicle(ctx, k);
     for (const b of L.balls) Art.drawSnowball(ctx, b);
@@ -396,14 +415,14 @@ const Game = {
     this.rule.drawWorld(ctx, this);
     // door
     if (L.door) {
-      const D = Art.theme === 'office' ? Art.officeDoor : Art.theme === 'winter' ? Art.winterDoor : Art.door;
+      const D = Art.theme === 'office' ? Art.officeDoor : Art.theme === 'winter' ? Art.winterDoor : Art.theme === 'clock' ? Art.clockDoor : Art.door;
       const img = this.exit ? D.open : D.closed;
       ctx.drawImage(img, L.door.x - Math.floor(img.width / 2), L.door.y - img.height + 1);
       drawGlow(ctx, L.door.x, L.door.y - 12, this.exit ? 30 : 16, '#ffe7a3', this.exit ? 0.8 : 0.22 + 0.06 * Math.sin(t * 2));
     }
     // lanterns
     for (const c of L.checkpoints) {
-      const LT = Art.theme === 'office' ? Art.officeLamp : Art.theme === 'winter' ? Art.winterLamp : Art.lantern;
+      const LT = Art.theme === 'office' ? Art.officeLamp : Art.theme === 'winter' ? Art.winterLamp : Art.theme === 'clock' ? Art.clockLamp : Art.lantern;
       const img = c.on ? LT.on : LT.off;
       if (c.ceil) ctx.drawImage(flipCached(img), c.x - 4, c.y);
       else ctx.drawImage(img, c.x - 4, c.y - img.height + 1);
@@ -413,7 +432,7 @@ const Game = {
     for (const it of L.items) {
       if (it.taken) continue;
       const bob = Math.sin(t * 3 + it.ph) * 2;
-      const img = it.type === 'f' ? Art.feather : Art.fuel;
+      const img = it.type === 'f' ? Art.feather : it.type === 'k' ? Art.windKey : Art.fuel;
       ctx.drawImage(img, snap(it.x - img.width / 2), snap(it.y - img.height / 2 + bob));
       drawGlow(ctx, it.x, it.y + bob, 10, it.type === 'f' ? '#ffffff' : '#ffb35c', 0.35);
     }

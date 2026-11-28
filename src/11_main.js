@@ -73,7 +73,7 @@
         let bv = 0;
         if (live && R && R.bees && R.delay <= 0) bv = clamp(1 - (G.player.cx - R.x) / 320, 0, 1) * 0.3;
         Sfx.loop('buzz', bv > 0.01, bv, 2.2);
-        if (Sfx.ctx) Music.set(G.scene === 'title' || G.scene === 'select' ? 'bgm_title' : ['bgm_garden', 'bgm_office', 'bgm_winter'][Math.min(2, Math.floor(G.idx / 10))]);
+        if (Sfx.ctx) Music.set(G.scene === 'title' || G.scene === 'select' ? 'bgm_title' : ['bgm_garden', 'bgm_office', 'bgm_winter', 'bgm_clock'][Math.min(3, Math.floor(G.idx / 10))]);
       }
       Input.endFrame();
     } catch (err) {

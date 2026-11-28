@@ -9,6 +9,10 @@ class Grid {
   // moving lift: tile x,y (top-left), w tiles wide, travels dx,dy tiles and back every period seconds
   lift(x, y, w, dx, dy, period, phase = 0) { (this.ents = this.ents || []).push({ type: 'lift', x, y, w, dx, dy, period, phase }); }
   // shredder hazard (1x1 tile) moving the same way
+  // a wheel of n platforms (w tiles wide) orbiting (cx, cy) at radius r tiles; negative period turns it the other way
+  wheel(cx, cy, r, n, period, phase = 0, w = 3) { (this.ents = this.ents || []).push({ type: 'wheel', cx, cy, r, n, period, phase, w }); }
+  // pendulum hanging from pivot (px, py), rod len tiles, swinging amp radians
+  swing(px, py, len, amp, period, phase = 0) { (this.ents = this.ents || []).push({ type: 'swing', px, py, len, amp, period, phase }); }
   saw(x, y, dx, dy, period, phase = 0) { (this.ents = this.ents || []).push({ type: 'saw', x, y, w: 1, dx, dy, period, phase }); }
 }
 
@@ -31,7 +35,7 @@ class Level {
           const ceil = this.isSolidChar(this.char(x, y - 1)) && !this.isSolidChar(this.char(x, y + 1));
           this.checkpoints.push({ x: x * TILE + TILE / 2, y: ceil ? y * TILE : (y + 1) * TILE, ceil, on: false, t: 0 });
         }
-        else if (c === 'f' || c === 'j') { this.items.push({ type: c, x: x * TILE + TILE / 2, y: y * TILE + TILE / 2, taken: false, ph: x * 0.7 }); this.t[y][x] = '.'; }
+        else if (c === 'f' || c === 'j' || c === 'k') { this.items.push({ type: c, x: x * TILE + TILE / 2, y: y * TILE + TILE / 2, taken: false, ph: x * 0.7 }); this.t[y][x] = '.'; }
         else if (c === 'B') { const o = { type: 'block', x0: x * TILE, y0: y * TILE, w: TILE, h: TILE, vx: 0, vy: 0, period: 0, phase: 0, dx: 0, dy: 0 }; o.x = o.px = o.x0; o.y = o.py = o.y0; this.plats.push(o); this.t[y][x] = '.'; }
         else if (c === 'T' || c === 'M' || c === 'K' || c === 'S' || c === 'H') { (this.marks[c] = this.marks[c] || []).push({ x: x * TILE + TILE / 2, y: (y + 1) * TILE }); this.t[y][x] = '.'; }
         else if (c === 'x') this.crumble.set(y * this.w + x, { t: -1, gone: false, back: 0 });
@@ -50,7 +54,23 @@ class Level {
         while (top > 0 && y - top < 14 && !this.isSolidChar(this.char(x, top - 1))) top--;
         this.vents.push({ tx: x, ty: y, x: x * TILE, top: top * TILE, bottom: y * TILE, pulse: c === 'V', ph: 0, on: true });
       }
+    this.wheels = []; this.swings = [];
     for (const e of g.ents || []) {
+      if (e.type === 'wheel') {
+        const wh = { cx: e.cx * TILE + TILE / 2, cy: e.cy * TILE + TILE / 2, r: e.r * TILE, n: e.n, period: e.period, ph: e.phase };
+        this.wheels.push(wh);
+        for (let k = 0; k < e.n; k++) {
+          const o = { type: 'lift', w: e.w * TILE, h: 6, period: 0, phase: 0, dx: 0, dy: 0, orbit: { wh, k } };
+          o.x = o.px = o.x0 = wh.cx; o.y = o.py = o.y0 = wh.cy;
+          this.plats.push(o);
+        }
+        continue;
+      }
+      if (e.type === 'swing') {
+        const sw = { px: e.px * TILE + TILE / 2, py: e.py * TILE, len: e.len * TILE, amp: e.amp, period: e.period, ph: e.phase, bx: 0, by: 0, vx: 0, vy: 0 };
+        this.swings.push(sw);
+        continue;
+      }
       const o = { type: e.type, x0: e.x * TILE, y0: e.y * TILE, w: e.w * TILE, h: e.type === 'saw' ? TILE : 6, dx: e.dx * TILE, dy: e.dy * TILE, period: e.period, phase: e.phase };
       o.x = o.px = o.x0; o.y = o.py = o.y0;
       (e.type === 'saw' ? this.saws : this.plats).push(o);
@@ -132,7 +152,7 @@ class Player {
     this.anim = 'idle'; this.animT = 0; this.runDist = 0; this.land = 0; this.airJumps = 0;
     this.dead = false; this.fx = 0; this.blinkT = 2; this.stepT = 0; this.flipCd = 0; this.frozen = false;
     this.airT = 0; this.fallStartY = this.y; this.lastLandV = 0;
-    this.carryVx = 0; this.on = null; this.wallSide = 0; this.wallCoyote = 0; this.wallLock = 0; this.sliding = false;
+    this.carryVx = 0; this.on = null; this.hang = null; this.grabCd = 0; this.wallSide = 0; this.wallCoyote = 0; this.wallLock = 0; this.sliding = false;
   }
   get cx() { return this.x + this.w / 2; }
   get cy() { return this.y + this.h / 2; }
@@ -151,6 +171,20 @@ class Player {
     }
     let mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (this.frozen) mx = 0;
+    if (this.grabCd > 0) this.grabCd -= dt;
+    // hanging from a pendulum: follow the bob until jump lets go with its momentum
+    if (this.hang) {
+      const s = this.hang;
+      this.x = s.bx - this.w / 2; this.y = s.by + 2;
+      this.vx = s.vx; this.vy = s.vy; this.grounded = false; this.carryVx = 0;
+      if (mx) this.face = mx;
+      this.anim = 'apex';
+      if (inp.jumpPressed) {
+        this.lastSwing = s; this.hang = null; this.grabCd = 0.35; this.buffer = 0;
+        this.vx = clamp(s.vx * 1.05 + mx * 30, -220, 220); this.vy = Math.min(s.vy * 0.6, 0) - 290; this.jumping = true; this.jumpT = 0;
+        Sfx.play('jump');
+      } else { this.checkHazards(G, L); return; }
+    }
     if (this.wallLock > 0) { this.wallLock -= dt; mx = 0; }
     // ---- horizontal ----
     const ice = (R.ice || this.onIce) && this.grounded;
@@ -166,7 +200,7 @@ class Player {
     if (mx) this.face = mx;
     // ---- jumping ----
     if (inp.jumpPressed) this.buffer = 0.13; else this.buffer -= dt;
-    if (this.grounded) { this.coyote = 0.1; this.airJumps = R.airJumps || 0; } else this.coyote -= dt;
+    if (this.grounded) { this.coyote = 0.1; this.airJumps = R.airJumps || 0; this.lastSwing = null; } else this.coyote -= dt;
     // wall slide / wall jump
     if (R.wallJump) {
       const midY = [this.y + 3, this.y + this.h - 4];
