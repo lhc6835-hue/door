@@ -37,44 +37,51 @@
   if (q.has('dev') && q.has('stage')) G.startStage(clamp(+q.get('stage') - 1, 0, STAGES.length - 1));
   let last = performance.now(), acc = 0;
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    Input.poll();
-    G.time += dt;
-    if (Input.pressed.full) Full.toggle();
-    if (Input.pressed.mute) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
-    if (G.scene === 'play') {
-      if (!G.trans && !G.paused) {
-        if (Input.pressed.pause) { G.paused = true; G.pauseSel = 0; Input.pressed.pause = false; Input.pressed.confirm = false; }
-        else if (Input.pressed.restart && !G.exit && !G.player.dead) G.kill('reset');
+    try {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      Input.poll();
+      G.time += dt;
+      if (Input.pressed.full) Full.toggle();
+      if (Input.pressed.mute) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
+      if (G.scene === 'play') {
+        if (!G.trans && !G.paused) {
+          if (Input.pressed.pause) { G.paused = true; G.pauseSel = 0; Input.pressed.pause = false; Input.pressed.confirm = false; }
+          else if (Input.pressed.restart && !G.exit && !G.player.dead) G.kill('reset');
+        }
+        if (Input.pressed.jump) G.pendingJump = true;
+        if (!G.paused) {
+          acc = Math.min(acc + dt, 0.25); // never try to catch up more than a quarter second
+          let n = 0;
+          while (acc >= STEP && n < 24) { G.step(STEP); acc -= STEP; n++; }
+        }
       }
-      if (Input.pressed.jump) G.pendingJump = true;
-      if (!G.paused) {
-        acc += dt;
-        let n = 0;
-        while (acc >= STEP && n < 24) { G.step(STEP); acc -= STEP; n++; }
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      if (G.scene === 'title') Title.draw(ctx, G, dt);
+      else if (G.scene === 'select') Select.draw(ctx, G);
+      else if (G.scene === 'play') {
+        G.drawWorld(ctx, G.paused ? 1 : acc / STEP);
+        UI.hud(ctx, G);
+        if (G.paused) UI.pause(ctx, G);
+      } else if (G.scene === 'clear') UI.clear(ctx, G, dt);
+      UI.trans(ctx, G, dt);
+      Touch.show(G.scene === 'play' && !G.paused && !G.exit);
+      {
+        const R = G.rule, live = G.scene === 'play' && !G.paused && G.player && !G.player.dead && !G.trans;
+        Sfx.loop('jet', !!(live && R && R.jet && R.burn), 0.14);
+        let bv = 0;
+        if (live && R && R.bees && R.delay <= 0) bv = clamp(1 - (G.player.cx - R.x) / 320, 0, 1) * 0.3;
+        Sfx.loop('buzz', bv > 0.01, bv, 2.2);
+        if (Sfx.ctx) Music.set(G.scene === 'title' || G.scene === 'select' ? 'bgm_title' : ['bgm_garden', 'bgm_office', 'bgm_winter'][Math.min(2, Math.floor(G.idx / 10))]);
       }
+      Input.endFrame();
+    } catch (err) {
+      // one bad frame must not stop the game: log it, reset stuck input/transition state and keep going
+      console.error(err);
+      try { Input.endFrame(); } catch (e2) {}
+      if (G.trans && !(G.trans.t >= 0)) G.trans = null;
     }
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    if (G.scene === 'title') Title.draw(ctx, G, dt);
-    else if (G.scene === 'select') Select.draw(ctx, G);
-    else if (G.scene === 'play') {
-      G.drawWorld(ctx, G.paused ? 1 : acc / STEP);
-      UI.hud(ctx, G);
-      if (G.paused) UI.pause(ctx, G);
-    } else if (G.scene === 'clear') UI.clear(ctx, G, dt);
-    UI.trans(ctx, G, dt);
-    Touch.show(G.scene === 'play' && !G.paused && !G.exit);
-    {
-      const R = G.rule, live = G.scene === 'play' && !G.paused && G.player && !G.player.dead && !G.trans;
-      Sfx.loop('jet', !!(live && R && R.jet && R.burn), 0.14);
-      let bv = 0;
-      if (live && R && R.bees && R.delay <= 0) bv = clamp(1 - (G.player.cx - R.x) / 320, 0, 1) * 0.3;
-      Sfx.loop('buzz', bv > 0.01, bv, 2.2);
-      if (Sfx.ctx) Music.set(G.scene === 'title' || G.scene === 'select' ? 'bgm_title' : ['bgm_garden', 'bgm_office', 'bgm_winter'][Math.min(2, Math.floor(G.idx / 10))]);
-    }
-    Input.endFrame();
     requestAnimationFrame(frame);
   }
   const fontsReady = document.fonts ? Promise.all([document.fonts.load('11px Galmuri11'), document.fonts.load('11px GalmuriB')]) : Promise.resolve();

@@ -113,10 +113,10 @@ const ease = {
 };
 // soft glow sprite cache (light is the only smooth thing we allow)
 const GLOW = {};
-function glowSprite(col, r) {
-  const k = col + r;
-  if (GLOW[k]) return GLOW[k];
-  const s = Math.ceil(r * 2) * 4;
+// one soft sprite per colour, scaled when drawn (never one per radius: that leaked memory)
+function glowSprite(col) {
+  if (GLOW[col]) return GLOW[col];
+  const s = 128;
   const c = document.createElement('canvas');
   c.width = c.height = s;
   const x = c.getContext('2d');
@@ -126,11 +126,11 @@ function glowSprite(col, r) {
   g.addColorStop(1, rgba(col, 0));
   x.fillStyle = g;
   x.fillRect(0, 0, s, s);
-  return (GLOW[k] = c);
+  return (GLOW[col] = c);
 }
 function drawGlow(ctx, X, Y, r, col, a) {
   if (a <= 0) return;
-  const g = glowSprite(col, r);
+  const g = glowSprite(col);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = Math.min(1, a);

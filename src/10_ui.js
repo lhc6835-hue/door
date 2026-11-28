@@ -261,7 +261,7 @@ UI.trans = function (ctx, G, dt) {
   tr.t += dt;
   const D = 0.38;
   let k = clamp(tr.t / D, 0, 1);
-  if (tr.phase === 'out' && k >= 1) { tr.fn(); tr.phase = 'in'; tr.t = 0; k = 0; tr.cx = VW / 2; tr.cy = VH / 2; if (G.scene === 'play') { tr.cx = snap(G.player.cx - G.cam.x); tr.cy = snap(G.player.cy - G.cam.y); } }
+  if (tr.phase === 'out' && k >= 1) { try { tr.fn(); } catch (err) { console.error(err); } tr.phase = 'in'; tr.t = 0; k = 0; tr.cx = VW / 2; tr.cy = VH / 2; if (G.scene === 'play') { tr.cx = snap(G.player.cx - G.cam.x); tr.cy = snap(G.player.cy - G.cam.y); } }
   const maxR = 260;
   const r = tr.phase === 'out' ? maxR * (1 - ease.inCubic(k)) : maxR * ease.outCubic(k);
   ctx.fillStyle = '#1d1a26';

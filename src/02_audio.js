@@ -26,16 +26,20 @@ const Sfx = {
   },
   decodeAll() {
     if (typeof AUDIO_DATA === 'undefined') return;
-    for (const k in AUDIO_DATA) {
-      try {
-        const bin = atob(AUDIO_DATA[k]);
-        const u = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        const done = b => { this.buf[k] = b; if (k.startsWith('bgm_')) Music.ready(k); };
-        const p = this.ctx.decodeAudioData(u.buffer, done, () => {});
-        if (p && p.catch) p.catch(() => {});
-      } catch (e) {}
-    }
+    // decode one clip at a time, asynchronously, sound effects before music,
+    // so the first tap never blocks the page while megabytes of audio are unpacked
+    const names = Object.keys(AUDIO_DATA).sort((a, b) => (a.startsWith('bgm_') ? 1 : 0) - (b.startsWith('bgm_') ? 1 : 0));
+    const next = () => {
+      const k = names.shift();
+      if (!k) return;
+      const done = b => { this.buf[k] = b; if (k.startsWith('bgm_')) Music.ready(k); setTimeout(next, 0); };
+      const fail = () => setTimeout(next, 0);
+      fetch('data:audio/mpeg;base64,' + AUDIO_DATA[k]).then(r => r.arrayBuffer()).then(ab => {
+        const pr = this.ctx.decodeAudioData(ab, done, fail);
+        if (pr && pr.catch) pr.catch(() => {});
+      }).catch(fail);
+    };
+    next();
   },
   setMuted(m) { this.muted = m; if (this.out) this.out.gain.value = m ? 0 : 1; },
   play(n, arg) {

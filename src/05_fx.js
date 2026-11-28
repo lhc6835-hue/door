@@ -3,6 +3,7 @@ const FX = {
   list: [],
   clear() { this.list.length = 0; },
   add(p) {
+    if (this.list.length > 1200) this.list.splice(0, this.list.length - 1000); // keep the particle count bounded
     p.t = 0; p.vx = p.vx || 0; p.vy = p.vy || 0; p.g = p.g || 0; p.drag = p.drag ?? 0; p.size = p.size || 1;
     this.list.push(p);
     return p;

@@ -11,8 +11,9 @@ const Game = {
 
   // ---- scene control ----
   go(fn, cx = VW / 2, cy = VH / 2) {
-    if (this.trans) return;
+    if (this.trans) return false;
     this.trans = { t: 0, phase: 'out', cx, cy, fn };
+    return true;
   },
   startStage(i) {
     this.idx = i;
@@ -95,7 +96,8 @@ const Game = {
       p.anim = Math.abs(p.x - tx) > 0.5 ? 'run' : 'idle';
       if (p.anim === 'run') p.runDist += 50 * dt;
       this.exit.t += dt;
-      if (this.exit.t > 0.55 && !this.exit.done) {
+      // finish once no other transition is running (otherwise retry next step instead of getting stuck)
+      if (this.exit.t > 0.55 && !this.exit.done && !this.trans) {
         this.exit.done = true;
         this.finishStage();
       }

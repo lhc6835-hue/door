@@ -144,10 +144,10 @@ const ease = {
 };
 // soft glow sprite cache (light is the only smooth thing we allow)
 const GLOW = {};
-function glowSprite(col, r) {
-  const k = col + r;
-  if (GLOW[k]) return GLOW[k];
-  const s = Math.ceil(r * 2) * 4;
+// one soft sprite per colour, scaled when drawn (never one per radius: that leaked memory)
+function glowSprite(col) {
+  if (GLOW[col]) return GLOW[col];
+  const s = 128;
   const c = document.createElement('canvas');
   c.width = c.height = s;
   const x = c.getContext('2d');
@@ -157,11 +157,11 @@ function glowSprite(col, r) {
   g.addColorStop(1, rgba(col, 0));
   x.fillStyle = g;
   x.fillRect(0, 0, s, s);
-  return (GLOW[k] = c);
+  return (GLOW[col] = c);
 }
 function drawGlow(ctx, X, Y, r, col, a) {
   if (a <= 0) return;
-  const g = glowSprite(col, r);
+  const g = glowSprite(col);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = Math.min(1, a);
@@ -371,16 +371,20 @@ const Sfx = {
   },
   decodeAll() {
     if (typeof AUDIO_DATA === 'undefined') return;
-    for (const k in AUDIO_DATA) {
-      try {
-        const bin = atob(AUDIO_DATA[k]);
-        const u = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        const done = b => { this.buf[k] = b; if (k.startsWith('bgm_')) Music.ready(k); };
-        const p = this.ctx.decodeAudioData(u.buffer, done, () => {});
-        if (p && p.catch) p.catch(() => {});
-      } catch (e) {}
-    }
+    // decode one clip at a time, asynchronously, sound effects before music,
+    // so the first tap never blocks the page while megabytes of audio are unpacked
+    const names = Object.keys(AUDIO_DATA).sort((a, b) => (a.startsWith('bgm_') ? 1 : 0) - (b.startsWith('bgm_') ? 1 : 0));
+    const next = () => {
+      const k = names.shift();
+      if (!k) return;
+      const done = b => { this.buf[k] = b; if (k.startsWith('bgm_')) Music.ready(k); setTimeout(next, 0); };
+      const fail = () => setTimeout(next, 0);
+      fetch('data:audio/mpeg;base64,' + AUDIO_DATA[k]).then(r => r.arrayBuffer()).then(ab => {
+        const pr = this.ctx.decodeAudioData(ab, done, fail);
+        if (pr && pr.catch) pr.catch(() => {});
+      }).catch(fail);
+    };
+    next();
   },
   setMuted(m) { this.muted = m; if (this.out) this.out.gain.value = m ? 0 : 1; },
   play(n, arg) {
@@ -1437,6 +1441,7 @@ const FX = {
   list: [],
   clear() { this.list.length = 0; },
   add(p) {
+    if (this.list.length > 1200) this.list.splice(0, this.list.length - 1000); // keep the particle count bounded
     p.t = 0; p.vx = p.vx || 0; p.vy = p.vy || 0; p.g = p.g || 0; p.drag = p.drag ?? 0; p.size = p.size || 1;
     this.list.push(p);
     return p;
@@ -2852,8 +2857,9 @@ const Game = {
 
   // ---- scene control ----
   go(fn, cx = VW / 2, cy = VH / 2) {
-    if (this.trans) return;
+    if (this.trans) return false;
     this.trans = { t: 0, phase: 'out', cx, cy, fn };
+    return true;
   },
   startStage(i) {
     this.idx = i;
@@ -2936,7 +2942,8 @@ const Game = {
       p.anim = Math.abs(p.x - tx) > 0.5 ? 'run' : 'idle';
       if (p.anim === 'run') p.runDist += 50 * dt;
       this.exit.t += dt;
-      if (this.exit.t > 0.55 && !this.exit.done) {
+      // finish once no other transition is running (otherwise retry next step instead of getting stuck)
+      if (this.exit.t > 0.55 && !this.exit.done && !this.trans) {
         this.exit.done = true;
         this.finishStage();
       }
@@ -3529,7 +3536,7 @@ UI.trans = function (ctx, G, dt) {
   tr.t += dt;
   const D = 0.38;
   let k = clamp(tr.t / D, 0, 1);
-  if (tr.phase === 'out' && k >= 1) { tr.fn(); tr.phase = 'in'; tr.t = 0; k = 0; tr.cx = VW / 2; tr.cy = VH / 2; if (G.scene === 'play') { tr.cx = snap(G.player.cx - G.cam.x); tr.cy = snap(G.player.cy - G.cam.y); } }
+  if (tr.phase === 'out' && k >= 1) { try { tr.fn(); } catch (err) { console.error(err); } tr.phase = 'in'; tr.t = 0; k = 0; tr.cx = VW / 2; tr.cy = VH / 2; if (G.scene === 'play') { tr.cx = snap(G.player.cx - G.cam.x); tr.cy = snap(G.player.cy - G.cam.y); } }
   const maxR = 260;
   const r = tr.phase === 'out' ? maxR * (1 - ease.inCubic(k)) : maxR * ease.outCubic(k);
   ctx.fillStyle = '#1d1a26';
@@ -3579,44 +3586,51 @@ UI.trans = function (ctx, G, dt) {
   if (q.has('dev') && q.has('stage')) G.startStage(clamp(+q.get('stage') - 1, 0, STAGES.length - 1));
   let last = performance.now(), acc = 0;
   function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    Input.poll();
-    G.time += dt;
-    if (Input.pressed.full) Full.toggle();
-    if (Input.pressed.mute) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
-    if (G.scene === 'play') {
-      if (!G.trans && !G.paused) {
-        if (Input.pressed.pause) { G.paused = true; G.pauseSel = 0; Input.pressed.pause = false; Input.pressed.confirm = false; }
-        else if (Input.pressed.restart && !G.exit && !G.player.dead) G.kill('reset');
+    try {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      Input.poll();
+      G.time += dt;
+      if (Input.pressed.full) Full.toggle();
+      if (Input.pressed.mute) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
+      if (G.scene === 'play') {
+        if (!G.trans && !G.paused) {
+          if (Input.pressed.pause) { G.paused = true; G.pauseSel = 0; Input.pressed.pause = false; Input.pressed.confirm = false; }
+          else if (Input.pressed.restart && !G.exit && !G.player.dead) G.kill('reset');
+        }
+        if (Input.pressed.jump) G.pendingJump = true;
+        if (!G.paused) {
+          acc = Math.min(acc + dt, 0.25); // never try to catch up more than a quarter second
+          let n = 0;
+          while (acc >= STEP && n < 24) { G.step(STEP); acc -= STEP; n++; }
+        }
       }
-      if (Input.pressed.jump) G.pendingJump = true;
-      if (!G.paused) {
-        acc += dt;
-        let n = 0;
-        while (acc >= STEP && n < 24) { G.step(STEP); acc -= STEP; n++; }
+      ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      if (G.scene === 'title') Title.draw(ctx, G, dt);
+      else if (G.scene === 'select') Select.draw(ctx, G);
+      else if (G.scene === 'play') {
+        G.drawWorld(ctx, G.paused ? 1 : acc / STEP);
+        UI.hud(ctx, G);
+        if (G.paused) UI.pause(ctx, G);
+      } else if (G.scene === 'clear') UI.clear(ctx, G, dt);
+      UI.trans(ctx, G, dt);
+      Touch.show(G.scene === 'play' && !G.paused && !G.exit);
+      {
+        const R = G.rule, live = G.scene === 'play' && !G.paused && G.player && !G.player.dead && !G.trans;
+        Sfx.loop('jet', !!(live && R && R.jet && R.burn), 0.14);
+        let bv = 0;
+        if (live && R && R.bees && R.delay <= 0) bv = clamp(1 - (G.player.cx - R.x) / 320, 0, 1) * 0.3;
+        Sfx.loop('buzz', bv > 0.01, bv, 2.2);
+        if (Sfx.ctx) Music.set(G.scene === 'title' || G.scene === 'select' ? 'bgm_title' : ['bgm_garden', 'bgm_office', 'bgm_winter'][Math.min(2, Math.floor(G.idx / 10))]);
       }
+      Input.endFrame();
+    } catch (err) {
+      // one bad frame must not stop the game: log it, reset stuck input/transition state and keep going
+      console.error(err);
+      try { Input.endFrame(); } catch (e2) {}
+      if (G.trans && !(G.trans.t >= 0)) G.trans = null;
     }
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    if (G.scene === 'title') Title.draw(ctx, G, dt);
-    else if (G.scene === 'select') Select.draw(ctx, G);
-    else if (G.scene === 'play') {
-      G.drawWorld(ctx, G.paused ? 1 : acc / STEP);
-      UI.hud(ctx, G);
-      if (G.paused) UI.pause(ctx, G);
-    } else if (G.scene === 'clear') UI.clear(ctx, G, dt);
-    UI.trans(ctx, G, dt);
-    Touch.show(G.scene === 'play' && !G.paused && !G.exit);
-    {
-      const R = G.rule, live = G.scene === 'play' && !G.paused && G.player && !G.player.dead && !G.trans;
-      Sfx.loop('jet', !!(live && R && R.jet && R.burn), 0.14);
-      let bv = 0;
-      if (live && R && R.bees && R.delay <= 0) bv = clamp(1 - (G.player.cx - R.x) / 320, 0, 1) * 0.3;
-      Sfx.loop('buzz', bv > 0.01, bv, 2.2);
-      if (Sfx.ctx) Music.set(G.scene === 'title' || G.scene === 'select' ? 'bgm_title' : ['bgm_garden', 'bgm_office', 'bgm_winter'][Math.min(2, Math.floor(G.idx / 10))]);
-    }
-    Input.endFrame();
     requestAnimationFrame(frame);
   }
   const fontsReady = document.fonts ? Promise.all([document.fonts.load('11px Galmuri11'), document.fonts.load('11px GalmuriB')]) : Promise.resolve();
