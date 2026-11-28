@@ -7,6 +7,7 @@ const SFX_CFG = {
   flip: { v: 0.4 }, gust: { v: 0.55 }, syll: { v: 0.32 }, caught: { v: 0.55 },
   select: { v: 0.35 }, ok: { v: 0.4 },
   ding: { v: 0.4 }, tick: { v: 0.35 }, toggle: { v: 0.4 }, dark: { v: 0.35 }, copy: { v: 0.35 }, walljump: { v: 0.45 },
+  icicle: { v: 0.4 }, boing: { v: 0.35, r: [0.95, 1.1] }, thud: { v: 0.45 }, freeze: { v: 0.45 },
 };
 const Sfx = {
   ctx: null, out: null, sfxBus: null, musicBus: null, muted: false, buf: {}, loops: {},

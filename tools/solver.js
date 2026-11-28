@@ -14,10 +14,10 @@ const BEAM = +(process.argv[3] || 40), MAXSTEP = +(process.argv[4] || 400);
       const L = G.level;
       // distance field from the door over open cells
       const W = L.w, H = L.h, dist = new Float32Array(W * H).fill(1e9);
-      const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !(['#', '<', '>', 'v', 'V', 'x', 'i'].includes(L.t[y][x])) && L.t[y][x] !== '^';
+      const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !(['#', 'I', '<', '>', 'v', 'V', 'x', 'i'].includes(L.t[y][x])) && L.t[y][x] !== '^';
       const q = []; const dx0 = Math.floor(L.door.x / 12), dy0 = Math.floor((L.door.y - 1) / 12);
       dist[dy0 * W + dx0] = 0; q.push([dx0, dy0]);
-      while (q.length) { const [x, y] = q.shift(); const d = dist[y * W + x]; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + c; if (open(nx, ny) && dist[ny * W + nx] > d + 1) { dist[ny * W + nx] = d + 1; q.push([nx, ny]); } } }
+      while (q.length) { const [x, y] = q.shift(); const d = dist[y * W + x]; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = L.def.wrap ? (x + a + W) % W : x + a, ny = y + c; if (open(nx, ny) && dist[ny * W + nx] > d + 1) { dist[ny * W + nx] = d + 1; q.push([nx, ny]); } } }
       const h = (pl) => { const tx = Math.floor(pl.cx / 12), ty = Math.floor((pl.y + pl.h - 6) / 12); const d = dist[clamp(ty, 0, H - 1) * W + clamp(tx, 0, W - 1)]; return d > 1e8 ? 999 : d; };
       const snapS = () => {
         const pl = G.player;
@@ -27,6 +27,7 @@ const BEAM = +(process.argv[3] || 40), MAXSTEP = +(process.argv[4] || 400);
           crumble: [...L.crumble].map(([k, v]) => [k, Object.assign({}, v)]), reveal: [...L.reveal], items: L.items.map(i => [i.taken, i.back]),
           rule: Object.fromEntries(Object.entries(G.rule).filter(([k, v]) => typeof v !== 'function' && (typeof v !== 'object' || v === null))),
           respawn: Object.assign({}, G.respawn), cps: L.checkpoints.map(c => c.on), deaths: G.deaths, exit: G.exit, cam: Object.assign({}, G.cam),
+          icicles: L.icicles.map(k => Object.assign({}, k)), balls: L.balls.map(b => Object.assign({}, b)), spawn: L.spawners.map(x => x.t), hist: G.rule.hist ? G.rule.hist.slice() : null,
         };
       };
       const load = s => {
@@ -35,6 +36,7 @@ const BEAM = +(process.argv[3] || 40), MAXSTEP = +(process.argv[4] || 400);
         L.items.forEach((it, i) => { it.taken = s.items[i][0]; it.back = s.items[i][1]; });
         Object.assign(G.rule, s.rule); G.respawn = Object.assign({}, s.respawn); L.checkpoints.forEach((c, i) => (c.on = s.cps[i]));
         G.deaths = s.deaths; G.exit = s.exit; Object.assign(G.cam, s.cam);
+        L.icicles = s.icicles.map(k => Object.assign({}, k)); L.balls = s.balls.map(b => Object.assign({}, b)); L.spawners.forEach((x, i) => (x.t = s.spawn[i])); if (s.hist) G.rule.hist = s.hist.slice();
         Object.assign(G.player, s.p); G.player.on = s.p.on >= 0 ? L.plats[s.p.on] : null;
       };
       const ACT = [{ r: 1 }, { r: 1, j: 1 }, { l: 1 }, { l: 1, j: 1 }, {}, { j: 1 }];

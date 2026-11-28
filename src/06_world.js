@@ -19,8 +19,8 @@ class Level {
     def.build(g);
     this.w = g.w; this.h = g.h; this.t = g.a;
     this.checkpoints = []; this.items = []; this.start = { x: 2, y: 2 }; this.door = null;
-    this.crumble = new Map(); this.reveal = new Map(); this.pads = []; this.marks = {};
-    this.tog = 'a'; this.phase = new Set(); this.vents = []; this.plats = []; this.saws = []; this.clock = 0;
+    this.crumble = new Map(); this.reveal = new Map(); this.pads = []; this.marks = {}; this.plats = [];
+    this.tog = 'a'; this.phase = new Set(); this.vents = []; this.saws = []; this.clock = 0;
     for (let y = 0; y < this.h; y++)
       for (let x = 0; x < this.w; x++) {
         const c = this.t[y][x];
@@ -32,7 +32,8 @@ class Level {
           this.checkpoints.push({ x: x * TILE + TILE / 2, y: ceil ? y * TILE : (y + 1) * TILE, ceil, on: false, t: 0 });
         }
         else if (c === 'f' || c === 'j') { this.items.push({ type: c, x: x * TILE + TILE / 2, y: y * TILE + TILE / 2, taken: false, ph: x * 0.7 }); this.t[y][x] = '.'; }
-        else if (c === 'T' || c === 'M') { (this.marks[c] = this.marks[c] || []).push({ x: x * TILE + TILE / 2, y: (y + 1) * TILE }); this.t[y][x] = '.'; }
+        else if (c === 'B') { const o = { type: 'block', x0: x * TILE, y0: y * TILE, w: TILE, h: TILE, vx: 0, vy: 0, period: 0, phase: 0, dx: 0, dy: 0 }; o.x = o.px = o.x0; o.y = o.py = o.y0; this.plats.push(o); this.t[y][x] = '.'; }
+        else if (c === 'T' || c === 'M' || c === 'K' || c === 'S' || c === 'H') { (this.marks[c] = this.marks[c] || []).push({ x: x * TILE + TILE / 2, y: (y + 1) * TILE }); this.t[y][x] = '.'; }
         else if (c === 'x') this.crumble.set(y * this.w + x, { t: -1, gone: false, back: 0 });
         else if (c === 'i') this.reveal.set(y * this.w + x, 0);
         else if (c === 'g') {
@@ -54,26 +55,32 @@ class Level {
       o.x = o.px = o.x0; o.y = o.py = o.y0;
       (e.type === 'saw' ? this.saws : this.plats).push(o);
     }
+    // winter features from marks
+    this.icicles = (this.marks.K || []).map(m => ({ x: m.x, y0: m.y - TILE, y: m.y - TILE, state: 'hang', t: 0, vy: 0, alpha: 1 }));
+    this.spawners = (this.marks.S || []).map((m, i) => ({ x: m.x, y: m.y - 6, t: 0.6 + i * 0.9, period: def.ballPeriod || 3.4, speed: def.ballSpeed || 75 }));
+    this.balls = [];
+    this.heaters = this.marks.H || [];
     Art.theme = def.theme || 'garden';
     this.renderStatic();
     this.decor = Art.decorFor(this);
   }
-  isSolidChar(c) { return c === '#' || c === 'x' || c === 'i' || c === '<' || c === '>' || c === 'v' || c === 'V' || c === 'a' || c === 'b'; }
+  isSolidChar(c) { return c === '#' || c === 'I' || c === 'x' || c === 'i' || c === '<' || c === '>' || c === 'v' || c === 'V' || c === 'a' || c === 'b'; }
   char(tx, ty) {
+    if (this.def.wrap) tx = ((tx % this.w) + this.w) % this.w;
     if (tx < 0 || tx >= this.w) return '#';
     if (ty < 0 || ty >= this.h) return '.';
     return this.t[ty][tx];
   }
   isGroundArt(tx, ty) {
     if (tx < 0 || tx >= this.w) return ty >= 0 && this.isGroundArt(clamp(tx, 0, this.w - 1), ty);
-    const G = c => c === '#' || c === '<' || c === '>' || c === 'v' || c === 'V';
+    const G = c => c === '#' || c === 'I' || c === '<' || c === '>' || c === 'v' || c === 'V';
     if (ty >= this.h) return G(this.char(tx, this.h - 1));
     if (ty < 0) return G(this.t[0][tx]);
     return G(this.t[ty][tx]);
   }
   solid(tx, ty) {
     const c = this.char(tx, ty);
-    if (c === '#' || c === 'i' || c === '<' || c === '>' || c === 'v' || c === 'V') return true;
+    if (c === '#' || c === 'I' || c === 'i' || c === '<' || c === '>' || c === 'v' || c === 'V') return true;
     if (c === 'a' || c === 'b') return c === this.tog && !this.phase.has(ty * this.w + tx);
     if (c === 'x') { const s = this.crumble.get(ty * this.w + tx); return !(s && s.gone); }
     return false;
@@ -146,7 +153,7 @@ class Player {
     if (this.frozen) mx = 0;
     if (this.wallLock > 0) { this.wallLock -= dt; mx = 0; }
     // ---- horizontal ----
-    const ice = R.ice && this.grounded;
+    const ice = (R.ice || this.onIce) && this.grounded;
     let max = 96 * (R.speedMul || 1);
     if (R.windMax !== undefined && sign(mx) === sign(R.windDir) * -1 && R.windNow) max *= R.windMax;
     let acc;
@@ -204,11 +211,11 @@ class Player {
     const preVy = this.vy;
     this.moveX(L, (this.vx + this.carryVx) * dt);
     this.grounded = false;
-    this.belt = 0;
+    this.belt = 0; this._ice = false;
     const wasOn = this.on;
     this.on = null;
     this.moveY(G, L, this.vy * dt);
-    if (this.grounded) this.carryVx = this.belt;
+    if (this.grounded) { this.carryVx = this.belt; this.onIce = this._ice; }
     if (this.grounded && !this.wasGrounded) this.onLand(G, preVy);
     if (wasOn && !this.on && !this.grounded && this.jumping) this.carryVx = (wasOn.x - wasOn.px) / dt;
     if (!this.grounded) this.airT += dt; else this.airT = 0;
@@ -247,6 +254,16 @@ class Player {
       for (let ty = y0; ty <= y1; ty++) if (L.solid(tx, ty)) { this.x = (tx + 1) * TILE; this.vx = 0; this.touch(L, tx, ty); this.pushing = -1; return; }
     }
     this.pushing = 0;
+    // ice blocks: solid from the side; pushing one sets it sliding
+    for (const o of L.plats) {
+      if (o.type !== 'block') continue;
+      if (this.y + this.h <= o.y + 0.5 || this.y >= o.y + o.h) continue;
+      if (this.x + this.w <= o.x || this.x >= o.x + o.w) continue;
+      if (dx > 0) { this.x = o.x - this.w; this.pushing = 1; } else { this.x = o.x + o.w; this.pushing = -1; }
+      this.vx = 0;
+      if (this.grounded && o.grounded && !o.vx) { o.vx = 60 * sign(dx); Sfx.play('thud'); }
+      return;
+    }
   }
   moveY(G, L, dy) {
     if (!dy) return;
@@ -301,6 +318,7 @@ class Player {
     for (let tx = x0; tx <= x1; tx++) {
       const c = L.char(tx, ty);
       if (c === 'x') G.touchCrumble(tx, ty);
+      else if (c === 'I') this._ice = true;
       else if (c === '>') this.belt = 72;
       else if (c === '<') this.belt = -72;
     }

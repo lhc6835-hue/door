@@ -405,3 +405,98 @@ Object.assign(RULES, {
     },
   }),
 });
+
+// ---------- chapter 3 rules ----------
+const _silhouette = new Map();
+function silhouetteOf(img, col) {
+  const k = img; if (_silhouette.has(k)) return _silhouette.get(k);
+  const [c, x] = mk(img.width, img.height);
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  _silhouette.set(k, c); return c;
+}
+Object.assign(RULES, {
+  // the cold: standing still freezes you; a burning drum warms you up
+  cold: () => makeRule({
+    temp: 1, warn: 0,
+    update(G, dt) {
+      const p = G.player;
+      if (p.dead || G.exit) return;
+      const near = G.level.heaters.some(h => Math.abs(h.x - p.cx) < 40 && Math.abs(h.y - (p.y + p.h)) < 40);
+      const moving = Math.abs(p.vx + p.carryVx) > 20 || !p.grounded;
+      if (near) this.temp = Math.min(1, this.temp + 0.7 * dt);
+      else this.temp -= (moving ? 0.055 : 0.32) * dt;
+      if (this.temp < 0.3 && Math.random() < 0.3) FX.add({ x: p.cx + rnd(-6, 6), y: p.y + rnd(0, p.h), vy: -rnd(5, 15), life: 0.6, col: '#cfeaff', fade: 1 });
+      if (this.temp <= 0) { this.temp = 0; Sfx.play('freeze'); G.kill('cold'); }
+    },
+    onCheckpoint() { this.temp = 1; },
+    onRespawn() { this.temp = 1; },
+    drawFront(ctx, G) {
+      if (this.temp > 0.4) return;
+      const a = (0.4 - this.temp) / 0.4 * 0.5;
+      ctx.fillStyle = `rgba(200,235,255,${a})`;
+      const v = G.view;
+      ctx.fillRect(v.x, v.y, VW, 6); ctx.fillRect(v.x, v.y + VH - 6, VW, 6); ctx.fillRect(v.x, v.y, 6, VH); ctx.fillRect(v.x + VW - 6, v.y, 6, VH);
+    },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 58, 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(13, y + 4, 48, 4);
+      const w = Math.round(clamp(this.temp, 0, 1) * 48);
+      ctx.fillStyle = this.temp < 0.3 ? '#8fd3ff' : this.temp < 0.6 ? '#ffd36e' : '#ff8a5b';
+      ctx.fillRect(13, y + 4, w, 4);
+    },
+  }),
+
+  // everything is springy: you bounce on landing; hold jump to bounce higher
+  bounce: () => makeRule({
+    canJump() { return false; },
+    onJumpDenied() {},
+    update(G, dt) {
+      const p = G.player;
+      if (p.dead || G.exit || !p.grounded) return;
+      p.vy = -(Input.down.jump ? 390 : 240);
+      p.grounded = false; p.jumping = false;
+      Sfx.play('boing'); FX.dust(p.cx, p.y + p.h, 4, 0, '#f4f8fc');
+    },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 30, 12);
+      ctx.fillStyle = '#fff4c8';
+      const b = Math.round(Math.abs(Math.sin(G.time * 5)) * 3);
+      ctx.fillRect(19, y + 2 + (3 - b), 8, 3);
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(16, y + 9, 14, 1);
+    },
+  }),
+
+  // your own footprints: two seconds behind, your shadow walks the same path
+  echo: () => makeRule({
+    delay: 240, hist: [], age: 0,
+    update(G, dt) {
+      const p = G.player;
+      if (p.dead || G.exit) return;
+      this.hist.push([p.x, p.y, p.face, p.frame()]);
+      if (this.hist.length > this.delay + 2) this.hist.shift();
+      this.age += dt;
+      const g = this.ghost();
+      if (g && Math.abs(g[0] - p.x) < p.w - 2 && Math.abs(g[1] - p.y) < p.h - 4) G.kill('echo');
+    },
+    ghost() { return this.hist.length > this.delay ? this.hist[this.hist.length - 1 - this.delay] : null; },
+    onRespawn() { this.hist = []; this.age = 0; },
+    drawWorld(ctx, G) {
+      const g = this.ghost();
+      if (!g) return;
+      const img = silhouetteOf(g[3], '#1b2238');
+      ctx.save(); ctx.globalAlpha = 0.75;
+      ctx.translate(snap(g[0] + 3.5), snap(g[1] + 21)); ctx.scale(g[2] * MAN_NATIVE_FACE, 1);
+      ctx.drawImage(img, -MAN_AX, -MAN_AY); ctx.restore();
+      drawGlow(ctx, g[0] + 3.5, g[1] + 8, 10, '#6f86c8', 0.25);
+    },
+    hud(ctx, G, y) {
+      HUD.plate(ctx, 8, y, 58, 12);
+      const k = clamp(this.hist.length / this.delay, 0, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(13, y + 4, 48, 4);
+      ctx.fillStyle = k >= 1 ? '#8aa0d8' : 'rgba(138,160,216,0.6)'; ctx.fillRect(13, y + 4, Math.round(k * 48), 4);
+    },
+  }),
+
+  // heavy snowfall: you float
+  floaty: () => makeRule({ gravMul: 0.42, fallMul: 0.5, jumpV: 250 }),
+});

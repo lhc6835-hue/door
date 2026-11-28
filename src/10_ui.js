@@ -128,7 +128,7 @@ const Title = {
 const Select = {
   draw(ctx, G) {
     const t = G.time;
-    if (G.page === 1) BGO.draw(ctx, t * 6, 0, null, t); else BG.draw(ctx, t * 6, 0, Title.level, t);
+    if (G.page === 1) BGO.draw(ctx, t * 6, 0, null, t); else if (G.page === 2) { BGW.draw(ctx, t * 6, 0, null, t); BGW.drawSnow(ctx, t, t * 6, 0); } else BG.draw(ctx, t * 6, 0, Title.level, t);
     ctx.fillStyle = 'rgba(24,30,40,0.35)'; ctx.fillRect(0, 0, VW, VH);
     if (UI.button(ctx, 'back', 8, 8, 34, 15, hov => UI.text(ctx, '처음', 25, 10, hov ? '#ffe7a3' : '#fff', 11, 'center', false, null))) { Sfx.play('select'); G.go(() => { G.scene = 'title'; }); }
     const page = G.page;
@@ -149,7 +149,7 @@ const Select = {
       const done = Store.data.cleared[n];
       const open = avail && STAGES[n - 1] && Select.unlocked(n);
       const sel = G.sel === i;
-      const DS = page === 1 ? Art.officeDoor : Art.door;
+      const DS = page === 1 ? Art.officeDoor : page === 2 ? Art.winterDoor : Art.door;
       const img = done ? DS.open : DS.closed;
       const hov = UI.hit(cx - 16, cy - 4, 32, 50);
       if (hov && Input.mouse.moved) G.sel = i;

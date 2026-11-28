@@ -46,6 +46,21 @@
 | 19 | 야근 | 내가 움직일 때만 시간이 흐름 |
 | 20 | 퇴근 | 등불마다 제한 시간 |
 
+**3장 겨울 골목**
+
+| # | 이름 | 규칙 |
+|---|---|---|
+| 21 | 빙판 | 얼음 위에서는 잘 안 멈춤 |
+| 22 | 체온 | 가만히 있으면 얼어붙음. 드럼통 불 옆에서 회복 |
+| 23 | 고드름 | 밑을 지나가면 고드름이 떨어짐 |
+| 24 | 눈덩이 | 굴러오며 커지는 눈덩이 |
+| 25 | 통통 | 바닥에 닿으면 계속 튕김. 점프키는 더 높이 튕길 때만 |
+| 26 | 발자국 | 2초 전의 내 그림자가 같은 길로 쫓아옴 |
+| 27 | 함박눈 | 저중력. 천장 가시 아래에선 짧게 뛰어야 함 |
+| 28 | 한 바퀴 | 화면 왼쪽 끝으로 나가면 오른쪽에서 나옴 |
+| 29 | 얼음 덩어리 | 얼음 블록을 밀어 발판으로 씀 |
+| 30 | 막차 | 빙판, 고드름, 눈덩이, 체온이 섞임 |
+
 ## 구조
 
 ```
@@ -58,6 +73,7 @@ src/              게임 코드. 파일 이름 순서대로 이어 붙여 빌드
   03_man.js         주인공 스프라이트와 애니메이션
   04_garden.js      1장 아트 (타일, 배경, 소품)
   04b_office.js     2장 아트
+  04c_winter.js     3장 아트
   05_fx.js          파티클
   06_world.js       맵, 충돌, 플레이어 물리
   07_rules.js       스테이지 규칙
@@ -88,6 +104,7 @@ Playwright(Chromium)를 씁니다. 모두 `dist/index.html`을 대상으로 돌�
 - `tools/solver.js 11,12,13`: 실제 게임 물리로 입력 조합을 탐색해서 문까지 가는 길을 찾습니다. 스테이지를 깰 수 있는지 확인하는 용도입니다.
 - `tools/bot.js`, `tools/bot2.js`: 단순 자동 플레이 봇입니다.
 - `tools/trace.js <stage> "<입력 함수>"`: 정해진 입력으로 움직여 보고 위치를 기록합니다.
+- `tools/segment.js <stage> '[[...]]'`: 점프 한 번마다 버튼을 누르는 길이를 바꿔 보며 착지할 수 있는지 확인합니다.
 - `tools/mobile.js <폴더>`: 휴대폰 화면 크기로 터치 조작을 확인합니다.
 
 ## 사용한 에셋
@@ -97,4 +114,5 @@ Playwright(Chromium)를 씁니다. 모두 `dist/index.html`을 대상으로 돌�
   - Flowerbed Fields [Loop], Zane Little Music
   - Happy Adventure (Loop), TinyWorlds
   - Elevator Music, Pro Sensory
+  - Icy Heights, Écrivain
   - 512 Sound Effects (8-bit style), Juhani Junkala

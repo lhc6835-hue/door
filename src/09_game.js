@@ -61,6 +61,9 @@ const Game = {
     this.player.reset(r.x, r.y, r.g);
     for (const s of L.crumble.values()) { s.t = -1; s.gone = false; s.back = 0; }
     L.tog = r.tog || 'a'; L.phase.clear();
+    for (const k of L.icicles) { k.state = 'hang'; k.y = k.y0; k.alpha = 1; }
+    L.balls.length = 0;
+    for (const o of L.plats) if (o.type === 'block') { o.x = o.px = o.x0; o.y = o.py = o.y0; o.vx = 0; o.vy = 0; }
     this.rule.onRespawn(this);
     FX.add({ kind: 'ring', x: r.x, y: r.y - 10 * r.g, r0: 16, r1: 2, life: 0.3, col: '#ffffff' });
     FX.sparkle(r.x, r.y - 10 * r.g, 8, '#ffffff', 40);
@@ -98,8 +101,13 @@ const Game = {
       }
     } else {
       this.updateWorld(dt);
+      this.updateWinter(dt);
       R.update(this, dt);
       p.step(this, inp, dt);
+      if (L.def.wrap) {
+        const W = L.w * TILE;
+        if (p.cx < 0) { p.x += W; p.px += W; } else if (p.cx >= W) { p.x -= W; p.px -= W; }
+      }
       this.applyVents(dt);
     }
     this.pendingJump = false;
@@ -205,6 +213,71 @@ const Game = {
       if (was !== v.on && Math.abs(v.x - this.player.cx) < VW) Sfx.play(v.on ? 'gust' : 'dark');
     }
   },
+  updateWinter(dt) {
+    const L = this.level, p = this.player;
+    const pbox = (m) => [p.x + m, p.y + m, p.x + p.w - m, p.y + p.h - m];
+    // icicles: shake when you come close, fall, shatter, grow back
+    for (const k of L.icicles) {
+      if (k.state === 'hang') {
+        if (!p.dead && p.cx > k.x - 36 && p.cx < k.x + 12 && p.y > k.y) { k.state = 'shake'; k.t = 0; }
+      } else if (k.state === 'shake') {
+        k.t += dt; if (k.t > 0.35) { k.state = 'fall'; k.vy = 0; Sfx.play('icicle'); }
+      } else if (k.state === 'fall') {
+        k.vy = Math.min(k.vy + 1200 * dt, 440); k.y += k.vy * dt;
+        if (L.solid(Math.floor(k.x / TILE), Math.floor((k.y + 11) / TILE)) || k.y > L.h * TILE) {
+          k.state = 'gone'; k.t = 0;
+          for (let i = 0; i < 10; i++) FX.add({ x: k.x + rnd(-3, 3), y: k.y + 10, vx: rnd(-60, 60), vy: rnd(-90, -20), g: 600, life: rnd(0.3, 0.6), col: i % 2 ? '#e8f8ff' : '#9fd3ea', fade: 1 });
+        } else if (!p.dead) {
+          const [a0, b0, a1, b1] = pbox(1.5);
+          if (a1 > k.x - 3 && a0 < k.x + 3 && b1 > k.y && b0 < k.y + 11) this.kill('icicle');
+        }
+      } else if (k.state === 'gone') {
+        k.t += dt; if (k.t > 3.5) { k.state = 'hang'; k.y = k.y0; k.alpha = 0; }
+      }
+      if (k.alpha < 1) k.alpha = Math.min(1, k.alpha + dt * 2);
+    }
+    // snowballs: roll toward you and grow
+    for (const sp of L.spawners) {
+      sp.t -= dt;
+      if (sp.t <= 0) { sp.t = sp.period; L.balls.push({ x: sp.x, y: sp.y, r: 4, vx: -sp.speed, vy: 0, rot: 0 }); }
+    }
+    for (let i = L.balls.length - 1; i >= 0; i--) {
+      const b = L.balls[i];
+      b.r = Math.min(10, b.r + 2.2 * dt);
+      b.vy = Math.min(b.vy + 900 * dt, 400);
+      b.x += b.vx * dt; b.y += b.vy * dt; b.rot += (b.vx / b.r) * dt;
+      const tx = Math.floor(b.x / TILE), ty = Math.floor((b.y + b.r) / TILE);
+      if (L.solid(tx, ty)) { b.y = ty * TILE - b.r; b.vy = 0; }
+      const gone = L.solid(Math.floor((b.x - b.r) / TILE), Math.floor((b.y - 1) / TILE)) || b.x < -20 || b.y > L.h * TILE + 30;
+      if (gone) { FX.dust(b.x - b.r, b.y, 8, 1, '#f4f8fc'); L.balls.splice(i, 1); continue; }
+      if (!p.dead) {
+        const cx = clamp(b.x, p.x + 1.5, p.x + p.w - 1.5), cy = clamp(b.y, p.y + 1.5, p.y + p.h - 1.5);
+        if ((cx - b.x) ** 2 + (cy - b.y) ** 2 < (b.r - 1) ** 2) this.kill('snowball');
+      }
+    }
+    // ice blocks: slide until they hit something, fall with gravity
+    for (const o of L.plats) {
+      if (o.type !== 'block') continue;
+      o.px = o.x; o.py = o.y;
+      const hitAt = (x, y) => L.solid(Math.floor(x / TILE), Math.floor(y / TILE)) || L.plats.some(q => q !== o && q.type === 'block' && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+      if (o.vx) {
+        const nx = o.x + o.vx * dt, lead = o.vx > 0 ? nx + o.w - 0.01 : nx;
+        if (hitAt(lead, o.y + 1) || hitAt(lead, o.y + o.h - 1)) {
+          o.x = o.vx > 0 ? Math.floor(lead / TILE) * TILE - o.w : Math.floor(lead / TILE) * TILE + TILE;
+          for (const q of L.plats) if (q !== o && q.type === 'block' && Math.abs(q.y - o.y) < 2 && lead >= q.x && lead < q.x + q.w) o.x = o.vx > 0 ? q.x - o.w : q.x + q.w;
+          o.vx = 0; Sfx.play('thud'); FX.dust(o.x + o.w / 2, o.y + o.h, 4, 0, '#f4f8fc');
+        } else o.x = nx;
+      }
+      o.vy = Math.min(o.vy + 900 * dt, 400);
+      const ny = o.y + o.vy * dt, bot = ny + o.h - 0.01;
+      if (hitAt(o.x + 1, bot) || hitAt(o.x + o.w - 1, bot)) {
+        if (o.vy > 200) Sfx.play('thud');
+        o.y = Math.floor(bot / TILE) * TILE - o.h;
+        for (const q of L.plats) if (q !== o && q.type === 'block' && o.x + o.w > q.x + 1 && o.x < q.x + q.w - 1 && bot >= q.y && bot < q.y + q.h) o.y = q.y - o.h;
+        o.vy = 0; o.grounded = true;
+      } else { o.y = ny; o.grounded = false; }
+    }
+  },
   applyVents(dt) {
     const p = this.player, L = this.level;
     if (p.dead) return;
@@ -261,6 +334,7 @@ const Game = {
     cx = snap(cx); cy = snap(cy);
     this.view = { x: cx, y: cy };
     BG.draw(ctx, cx, cy, L, t);
+    if (L.def.theme === 'winter') BGW.drawSnow(ctx, t, cx, cy);
     ctx.save();
     ctx.translate(-cx, -cy);
     // static tiles (only the visible part)
@@ -306,22 +380,26 @@ const Game = {
         ctx.save(); ctx.globalAlpha = fade; ctx.translate(Math.round(o.x + o.w / 2), Math.round(o.y + 21)); ctx.scale(o.face * MAN_NATIVE_FACE, 1);
         ctx.drawImage(Man.frames.idle[0], -MAN_AX, -MAN_AY); ctx.restore();
         ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(Math.round(o.x), Math.round(o.y), o.w, 1);
-      } else Art.drawLift(ctx, o);
+      } else if (o.type === 'block') Art.drawIceBlock(ctx, o);
+      else Art.drawLift(ctx, o);
     }
     for (const o of L.saws) Art.drawSaw(ctx, o, L.clock);
+    for (const h of L.heaters) Art.drawHeater(ctx, h, t);
+    for (const k of L.icicles) if (k.state !== 'gone') Art.drawIcicle(ctx, k);
+    for (const b of L.balls) Art.drawSnowball(ctx, b);
     // decor behind
     for (const d of L.decor) if (!d.front && d.x > cx - 8 && d.x < cx + VW + 8 && d.y > cy - 8 && d.y < cy + VH + 16) Art.drawDecor(ctx, d, t, this.wind);
     this.rule.drawWorld(ctx, this);
     // door
     if (L.door) {
-      const D = Art.theme === 'office' ? Art.officeDoor : Art.door;
+      const D = Art.theme === 'office' ? Art.officeDoor : Art.theme === 'winter' ? Art.winterDoor : Art.door;
       const img = this.exit ? D.open : D.closed;
       ctx.drawImage(img, L.door.x - Math.floor(img.width / 2), L.door.y - img.height + 1);
       drawGlow(ctx, L.door.x, L.door.y - 12, this.exit ? 30 : 16, '#ffe7a3', this.exit ? 0.8 : 0.22 + 0.06 * Math.sin(t * 2));
     }
     // lanterns
     for (const c of L.checkpoints) {
-      const LT = Art.theme === 'office' ? Art.officeLamp : Art.lantern;
+      const LT = Art.theme === 'office' ? Art.officeLamp : Art.theme === 'winter' ? Art.winterLamp : Art.lantern;
       const img = c.on ? LT.on : LT.off;
       if (c.ceil) ctx.drawImage(flipCached(img), c.x - 4, c.y);
       else ctx.drawImage(img, c.x - 4, c.y - img.height + 1);
@@ -337,6 +415,7 @@ const Game = {
     }
     FX.draw(ctx, 'back');
     this.drawPlayer(ctx, a);
+    if (L.def.wrap) { const W = L.w * TILE; ctx.save(); ctx.translate(this.player.cx < W / 2 ? W : -W, 0); this.drawPlayer(ctx, a); ctx.restore(); }
     for (const d of L.decor) if (d.front && d.x > cx - 8 && d.x < cx + VW + 8) Art.drawDecor(ctx, d, t, this.wind);
     FX.draw(ctx, 'front');
     this.rule.drawFront(ctx, this);

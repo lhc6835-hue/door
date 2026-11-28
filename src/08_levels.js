@@ -296,4 +296,137 @@ const STAGES = [
       g.set(2, 20, 'P'); g.set(28, 20, 'C'); g.set(47, 8, 'C'); g.set(74, 8, 'C'); g.set(108, 20, 'D');
     },
   },
+
+  // ---------------- chapter 3: winter alley ----------------
+  {
+    name: '빙판', theme: 'winter', rule: () => RULES.plain(), w: 88, h: 18,
+    build(g) {
+      g.ground(0, 25, 15); g.rect(10, 15, 16, 1, 'I');
+      g.pit(26, 48);
+      g.rect(30, 12, 3, 6); g.rect(30, 12, 3, 1, 'I');
+      g.rect(36, 11, 3, 7); g.rect(36, 11, 3, 1, 'I');
+      g.rect(42, 12, 3, 6); g.rect(42, 12, 3, 1, 'I');
+      g.ground(49, 87, 15); g.rect(55, 15, 16, 1, 'I'); g.rect(71, 14, 2, 1, '^'); g.rect(73, 11, 3, 4);
+      g.set(2, 14, 'P'); g.set(51, 14, 'C'); g.set(84, 14, 'D');
+    },
+  },
+  {
+    name: '체온', theme: 'winter', rule: () => RULES.cold(), w: 96, h: 18,
+    build(g) {
+      g.ground(0, 17, 15); g.rect(12, 12, 3, 3);
+      g.pit(18, 21);
+      g.ground(22, 43, 15); g.rect(27, 13, 2, 2);
+      g.rect(44, 11, 6, 7);
+      g.ground(50, 71, 15); g.rect(60, 11, 3, 4);
+      g.pit(72, 75);
+      g.ground(76, 95, 15); g.rect(80, 12, 2, 3);
+      g.pit(84, 86); g.ground(87, 95, 15);
+      g.set(2, 14, 'P'); g.set(5, 14, 'H');
+      g.set(34, 14, 'C'); g.set(37, 14, 'H');
+      g.set(59, 14, 'S');
+      g.set(66, 14, 'C'); g.set(69, 14, 'H');
+      g.set(92, 14, 'D');
+    },
+  },
+  {
+    name: '고드름', theme: 'winter', rule: () => RULES.plain(), w: 96, h: 18,
+    build(g) {
+      g.ground(0, 95, 15);
+      g.rect(10, 0, 30, 9);
+      [14, 18, 21, 25, 28, 32, 36].forEach(x => g.set(x, 9, 'K'));
+      cut(g, 41, 44);
+      g.rect(48, 0, 26, 8);
+      cut(g, 50, 70); g.rect(52, 12, 3, 6); g.rect(58, 11, 3, 7); g.rect(64, 12, 3, 6);
+      [48, 56, 62, 68].forEach(x => g.set(x, 8, 'K'));
+      g.set(2, 14, 'P'); g.set(46, 14, 'C'); g.set(90, 14, 'D');
+    },
+  },
+  {
+    name: '눈덩이', theme: 'winter', rule: () => RULES.plain(), w: 100, h: 18, ballPeriod: 3.0,
+    build(g) {
+      g.ground(0, 99, 15);
+      g.rect(8, 12, 2, 3);
+      g.rect(31, 12, 4, 3); g.set(34, 11, 'S');
+      g.rect(50, 13, 6, 2); g.rect(56, 11, 6, 4); g.rect(62, 9, 10, 6); g.set(71, 8, 'S');
+      cut(g, 76, 79);
+      g.set(99, 14, 'S');
+      g.set(2, 14, 'P'); g.set(37, 14, 'C'); g.set(66, 8, 'C'); g.set(90, 14, 'D');
+    },
+  },
+  {
+    name: '통통', theme: 'winter', rule: () => RULES.bounce(), w: 90, h: 18,
+    build(g) {
+      g.ground(0, 89, 15);
+      g.rect(9, 14, 12, 1, '^'); g.rect(12, 14, 2, 1, '#'); g.rect(16, 14, 2, 1, '#');
+      g.rect(24, 0, 6, 8); g.rect(24, 8, 6, 1, '^');
+      cut(g, 34, 45); g.rect(38, 12, 2, 6); g.rect(42, 10, 2, 8);
+      g.rect(56, 9, 3, 6);
+      g.rect(62, 14, 11, 1, '^'); g.rect(65, 14, 2, 1, '#'); g.rect(69, 14, 2, 1, '#');
+      g.rect(62, 0, 11, 7); g.rect(62, 7, 11, 1, '^');
+      g.set(2, 14, 'P'); g.set(32, 14, 'C'); g.set(52, 14, 'C'); g.set(86, 14, 'D');
+    },
+  },
+  {
+    name: '발자국', theme: 'winter', rule: () => RULES.echo(), w: 100, h: 18,
+    build(g) {
+      g.ground(0, 99, 15);
+      cut(g, 10, 13); g.rect(17, 12, 3, 3); cut(g, 22, 26); g.rect(28, 13, 2, 2);
+      g.rect(44, 5, 2, 10);
+      g.rect(34, 11, 8, 1, '='); g.rect(29, 8, 6, 1, '='); g.rect(36, 5, 8, 1, '=');
+      cut(g, 52, 56); g.rect(60, 11, 4, 4); cut(g, 66, 70); g.rect(73, 12, 2, 3);
+      g.set(2, 14, 'P'); g.set(48, 14, 'C'); g.set(94, 14, 'D');
+    },
+  },
+  {
+    name: '함박눈', theme: 'winter', rule: () => RULES.floaty(), w: 110, h: 18,
+    build(g) {
+      g.ground(0, 9, 15);
+      g.pit(10, 92);
+      g.rect(19, 13, 3, 5); g.rect(29, 11, 3, 7); g.rect(39, 13, 3, 5);
+      g.rect(27, 0, 18, 3); g.rect(27, 3, 18, 1, '^');
+      g.rect(49, 10, 3, 8);
+      g.rect(60, 12, 3, 6); g.rect(70, 11, 3, 7); g.rect(80, 12, 3, 6);
+      g.rect(58, 0, 30, 3); g.rect(58, 3, 30, 1, '^');
+      g.ground(93, 109, 15);
+      g.set(2, 14, 'P'); g.set(50, 9, 'C'); g.set(105, 14, 'D');
+    },
+  },
+  {
+    name: '한 바퀴', theme: 'winter', rule: () => RULES.plain(), w: 32, h: 60, wrap: true,
+    build(g) {
+      g.ground(0, 31, 57); g.rect(8, 56, 16, 1, '^');
+      const tiers = [[0, 53, 5], [27, 49, 5], [0, 45, 5], [27, 41, 5], [0, 37, 4], [28, 33, 4], [0, 29, 4], [28, 25, 4], [0, 21, 4], [28, 17, 4], [0, 13, 5], [25, 9, 7]];
+      tiers.forEach(([x, y, w]) => g.rect(x, y, w, 1, '='));
+      g.set(3, 56, 'P'); g.set(29, 40, 'C'); g.set(30, 24, 'C'); g.set(28, 8, 'D');
+    },
+  },
+  {
+    name: '얼음 덩어리', theme: 'winter', rule: () => RULES.plain(), w: 66, h: 18,
+    build(g) {
+      g.ground(0, 17, 15); g.set(6, 14, 'B');
+      g.rect(18, 10, 8, 8);
+      g.ground(26, 39, 15); g.set(28, 14, 'B'); g.rect(31, 14, 9, 1, '^');
+      g.rect(40, 10, 7, 8); g.set(44, 9, 'B');
+      g.ground(47, 56, 15);
+      g.rect(57, 10, 9, 8);
+      g.set(2, 14, 'P'); g.set(20, 9, 'C'); g.set(42, 9, 'C'); g.set(62, 9, 'D');
+    },
+  },
+  {
+    name: '막차', theme: 'winter', rule: () => RULES.cold(), w: 120, h: 18, ballPeriod: 3.2,
+    build(g) {
+      g.ground(0, 17, 15); g.rect(8, 15, 10, 1, 'I');
+      g.pit(18, 21);
+      g.ground(22, 75, 15);
+      g.rect(24, 0, 20, 9); [27, 31, 35, 39].forEach(x => g.set(x, 9, 'K'));
+      g.rect(52, 12, 3, 3); g.rect(70, 11, 4, 4); g.set(72, 10, 'S');
+      g.pit(76, 92);
+      g.rect(79, 12, 3, 6); g.rect(79, 12, 3, 1, 'I'); g.rect(84, 11, 3, 7); g.rect(84, 11, 3, 1, 'I'); g.rect(89, 12, 3, 6); g.rect(89, 12, 3, 1, 'I');
+      g.ground(93, 119, 15); g.rect(100, 15, 13, 1, 'I'); g.rect(113, 14, 2, 1, '^'); g.rect(115, 11, 5, 4);
+      g.set(2, 14, 'P'); g.set(5, 14, 'H');
+      g.set(46, 14, 'C'); g.set(49, 14, 'H');
+      g.set(95, 14, 'C'); g.set(97, 14, 'H');
+      g.set(117, 10, 'D');
+    },
+  },
 ];
