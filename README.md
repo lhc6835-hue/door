@@ -108,6 +108,8 @@ Playwright(Chromium)를 씁니다. 모두 `dist/index.html`을 대상으로 돌�
 - `tools/trace.js <stage> "<입력 함수>"`: 정해진 입력으로 움직여 보고 위치를 기록합니다.
 - `tools/segment.js <stage> '[[...]]'`: 점프 한 번마다 버튼을 누르는 길이를 바꿔 보며 착지할 수 있는지 확인합니다.
 - `tools/mobile.js <폴더>`: 휴대폰 화면 크기로 터치 조작을 확인합니다.
+- `tools/fuzz.js <시작> <끝> <초>`: 여러 스테이지를 무작위 입력으로 동시에 돌려 오류와 멈춤을 찾습니다.
+- `tools/soak.js <dist/index.html 절대경로> <초> <간격>`: 오래 켜 두면서 캔버스 수, 메모리, 게임 속도를 기록합니다.
 
 ## 사용한 에셋
 
