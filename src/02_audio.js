@@ -3,11 +3,13 @@
 const SFX_CFG = {
   jump: { v: 0.42 }, air: { v: 0.5 }, land: { v: 0.4 }, step: { v: 0.14, r: [0.9, 1.15] },
   deny: { v: 0.35 }, die: { v: 0.7 }, spawn: { v: 0.3 }, check: { v: 0.45 }, pick: { v: 0.45 },
-  door: { v: 0.5 }, dooropen: { v: 0.45 }, crack: { v: 0.4 }, crumble: { v: 0.55, r: [0.75, 0.8] },
+  door: { v: 0.5 }, dooropen: { v: 0.45 }, crack: { v: 0.12, gap: 0.12 }, crumble: { v: 0.16, r: [0.75, 0.8], gap: 0.2 },
   flip: { v: 0.4 }, gust: { v: 0.55 }, syll: { v: 0.32 }, caught: { v: 0.55 },
   select: { v: 0.35 }, ok: { v: 0.4 },
   ding: { v: 0.4 }, tick: { v: 0.35 }, toggle: { v: 0.4 }, dark: { v: 0.35 }, copy: { v: 0.35 }, walljump: { v: 0.45 },
-  icicle: { v: 0.4 }, boing: { v: 0.35, r: [0.95, 1.1] }, thud: { v: 0.45 }, freeze: { v: 0.45 },
+  icicle: { v: 0.4 }, boing: { v: 0.35, r: [0.95, 1.1] }, thud: { v: 0.2, gap: 0.15 }, freeze: { v: 0.45 },
+  // air-conditioner vents reuse the gust/power-down samples, much quieter and never stacked
+  venton: { v: 0.1, src: 'gust', gap: 0.5 }, ventoff: { v: 0.08, src: 'dark', gap: 0.5 },
 };
 const Sfx = {
   ctx: null, out: null, sfxBus: null, musicBus: null, muted: false, buf: {}, loops: {},
@@ -42,18 +44,23 @@ const Sfx = {
     next();
   },
   setMuted(m) { this.muted = m; if (this.out) this.out.gain.value = m ? 0 : 1; },
-  play(n, arg) {
+  last: {},
+  play(n, arg, vol = 1) {
     if (!this.ctx || this.muted) return;
     if (n === 'door') { this.play('dooropen'); }
-    const b = this.buf[n], cfg = SFX_CFG[n];
+    const cfg = SFX_CFG[n], b = cfg && this.buf[cfg.src || n];
     if (!b || !cfg) return;
+    // the same sound never stacks on itself within a short gap (many tiles can fire in one frame)
+    const now = this.ctx.currentTime, gap = cfg.gap ?? 0.03;
+    if (this.last[n] !== undefined && now - this.last[n] < gap) return;
+    this.last[n] = now;
     const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
     s.buffer = b;
     let rate = 1;
     if (cfg.r) rate = cfg.r[0] + Math.random() * (cfg.r[1] - cfg.r[0]);
     if (n === 'syll' && arg) rate = arg / 440;
     s.playbackRate.value = rate;
-    g.gain.value = cfg.v;
+    g.gain.value = cfg.v * vol;
     s.connect(g); g.connect(this.sfxBus);
     s.start();
   },

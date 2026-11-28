@@ -207,13 +207,15 @@ const Game = {
       const k = 0.5 - 0.5 * Math.cos(TAU * (L.clock / o.period + o.phase));
       o.x = o.x0 + o.dx * k; o.y = o.y0 + o.dy * k;
     }
+    let ventSound = null;
     for (const v of L.vents) {
       const was = v.on;
       v.on = !v.pulse || ((L.clock / 3.6 + v.ph) % 1) < 0.58;
       if (v.on && Math.random() < 0.5) FX.add({ kind: 'streak', x: v.x + rnd(1, 10), y: v.bottom - rnd(0, 10), vy: -rnd(140, 220), vx: 0, life: rnd(0.4, 0.7), len: 1, col: '#ffffff', a: 0.5, layer: 'back' });
       if (v.on && Math.random() < 0.5) FX.add({ x: v.x + rnd(1, 11), y: v.bottom - 2, vy: -rnd(120, 200), life: (v.bottom - v.top) / 180, col: '#e6f4fb', fade: 1, layer: 'back' });
-      if (was !== v.on && Math.abs(v.x - this.player.cx) < VW) Sfx.play(v.on ? 'gust' : 'dark');
+      if (was !== v.on) { const d = Math.abs(v.x - this.player.cx); if (d < VW) { ventSound = ventSound || { on: v.on, vol: 0 }; ventSound.vol = Math.max(ventSound.vol, 1 - d / VW); } }
     }
+    if (ventSound) Sfx.play(ventSound.on ? 'venton' : 'ventoff', 0, ventSound.vol);
   },
   updateWinter(dt) {
     const L = this.level, p = this.player;
