@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: 1152, height: 648 }, deviceScaleFactor: 1 });
   p.on('pageerror', e => console.log('ERR:', e.message));
   p.on('console', m => console.log('console:', m.text()));
-  await p.goto('file://' + require('path').resolve('dist/index.html') + '?stage=' + stage);
+  await p.goto('file://' + require('path').resolve('dist/index.html') + '?dev&stage=' + stage);
   await p.waitForTimeout(400);
   const ev = JSON.parse(script); const t0 = Date.now();
   const timeline = [];

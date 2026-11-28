@@ -2792,7 +2792,7 @@ const Title = {
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(VW / 2 - 24, ly + 52, 48, 1);
     if (Math.floor(t * 1.6) % 2 === 0) UI.text(ctx, Touch.on ? '화면을 눌러 시작' : '아무 키나 누르세요', VW / 2, ly + 62, '#ffffff', 11, 'center');
-    if (Input.anyPressed || Input.mouse.clicked) { Sfx.init(); Sfx.play('ok'); G.go(() => { G.scene = 'select'; }); }
+    if (Input.anyPressed || Input.mouse.clicked) { Sfx.init(); Sfx.play('ok'); G.go(() => { G.scene = 'select'; Select.focusLatest(G); }); }
   },
 };
 
@@ -2819,39 +2819,60 @@ const Select = {
       const n = page * 10 + i + 1;
       const cx = x0 + (i % 5) * gapX, cy = y0 + Math.floor(i / 5) * gapY;
       const done = Store.data.cleared[n];
-      const open = avail && STAGES[n - 1];
+      const open = avail && STAGES[n - 1] && Select.unlocked(n);
       const sel = G.sel === i;
       const DS = page === 1 ? Art.officeDoor : Art.door;
       const img = done ? DS.open : DS.closed;
       const hov = UI.hit(cx - 16, cy - 4, 32, 50);
       if (hov && Input.mouse.moved) G.sel = i;
+      const shake = this.shake && this.shake.i === i && this.shake.t > 0 ? Math.round(Math.sin(this.shake.t * 60) * 2) : 0;
       const lift = sel && open ? Math.round(-1 - Math.sin(t * 5) * 0.8) : 0;
       if (sel && open) drawGlow(ctx, cx, cy + 12, 22, '#ffe7a3', 0.3);
       ctx.globalAlpha = open ? 1 : 0.35;
-      ctx.drawImage(img, cx - Math.floor(img.width / 2), cy + lift);
+      ctx.drawImage(img, cx - Math.floor(img.width / 2) + shake, cy + lift);
       ctx.globalAlpha = 1;
+      if (!open && STAGES[n - 1]) this.lock(ctx, cx + shake, cy + 9);
+      if (sel && !open && STAGES[n - 1]) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(cx - 9, cy + 41, 18, 1); }
       UI.text(ctx, String(n), cx, cy + 27, sel && open ? '#ffe7a3' : open ? '#ffffff' : 'rgba(255,255,255,0.45)', 11, 'center', true);
       if (done) UI.text(ctx, fmtTime(done.best), cx, cy + 39, 'rgba(255,255,255,0.7)', 11, 'center');
       if (sel && open) { ctx.fillStyle = '#ffe7a3'; ctx.fillRect(cx - 9, cy + 41 + (done ? 11 : 0), 18, 1); }
-      if (hov && Input.mouse.clicked && open) this.enter(G, i);
+      if (hov && Input.mouse.clicked) { if (open) this.enter(G, i); else if (STAGES[n - 1]) this.deny(i); }
     }
+    if (this.shake && this.shake.t > 0) this.shake.t -= 1 / 60;
+    const selN = page * 10 + G.sel + 1;
     if (!avail) UI.text(ctx, '아직 열리지 않은 장이에요', VW / 2, 196, 'rgba(255,255,255,0.8)', 11, 'center');
+    else if (!this.unlocked(selN)) UI.text(ctx, '앞 스테이지를 깨면 열려요', VW / 2, 196, 'rgba(255,255,255,0.8)', 11, 'center');
     else UI.text(ctx, Touch.on ? '문을 눌러서 들어가기' : '방향키로 고르고 스페이스로 들어가기', VW / 2, 196, 'rgba(255,255,255,0.6)', 11, 'center', false);
     // keys
     if (Input.pressed.right) { if (G.sel % 5 === 4 || G.sel === 9) this.flip(G, 1); else { G.sel++; Sfx.play('select'); } }
     if (Input.pressed.left) { if (G.sel % 5 === 0) this.flip(G, -1); else { G.sel--; Sfx.play('select'); } }
     if (Input.pressed.down && G.sel < 5) { G.sel += 5; Sfx.play('select'); }
     if (Input.pressed.up && G.sel >= 5 && !Input.pressed.confirm) { G.sel -= 5; Sfx.play('select'); }
-    if (Input.pressed.confirm && avail) this.enter(G, G.sel);
+    if (Input.pressed.confirm && avail) { if (this.unlocked(selN)) this.enter(G, G.sel); else this.deny(G.sel); }
     if (Input.pressed.back) G.go(() => { G.scene = 'title'; });
   },
   flip(G, d) {
     const p = clamp(G.page + d, 0, 9);
     if (p !== G.page) { G.page = p; Sfx.play('select'); G.sel = d > 0 ? Math.floor(G.sel / 5) * 5 : Math.floor(G.sel / 5) * 5 + 4; }
   },
+  unlocked(n) { return n === 1 || !!Store.data.cleared[n - 1]; },
+  deny(i) { Sfx.play('deny'); this.shake = { i, t: 0.25 }; },
+  lock(ctx, x, y) {
+    // small padlock over the door
+    ctx.fillStyle = '#2a2430'; ctx.fillRect(x - 4, y + 2, 9, 7);
+    ctx.fillStyle = '#e8c46c'; ctx.fillRect(x - 3, y + 3, 7, 5);
+    ctx.fillStyle = '#2a2430'; ctx.fillRect(x, y + 4, 1, 2);
+    ctx.fillStyle = '#c9cfd6'; ctx.fillRect(x - 2, y - 1, 1, 3); ctx.fillRect(x + 2, y - 1, 1, 3); ctx.fillRect(x - 1, y - 2, 3, 1);
+  },
+  // open the select screen on the furthest stage you can play
+  focusLatest(G) {
+    let n = 1;
+    while (STAGES[n] && this.unlocked(n + 1)) n++;
+    G.page = Math.floor((n - 1) / 10); G.sel = (n - 1) % 10;
+  },
   enter(G, i) {
     const n = G.page * 10 + i;
-    if (!STAGES[n]) return;
+    if (!STAGES[n] || !this.unlocked(n + 1)) return;
     Sfx.play('ok');
     const x0 = VW / 2 - 100;
     G.go(() => G.startStage(n), x0 + (i % 5) * 50, 92 + Math.floor(i / 5) * 58);
@@ -2954,7 +2975,8 @@ UI.trans = function (ctx, G, dt) {
   Title.init();
   const G = Game;
   const q = new URLSearchParams(location.search);
-  if (q.has('stage')) G.startStage(clamp(+q.get('stage') - 1, 0, STAGES.length - 1));
+  // developer shortcut (tests): ?dev&stage=N jumps straight into a stage
+  if (q.has('dev') && q.has('stage')) G.startStage(clamp(+q.get('stage') - 1, 0, STAGES.length - 1));
   let last = performance.now(), acc = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);

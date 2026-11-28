@@ -32,7 +32,8 @@
   Title.init();
   const G = Game;
   const q = new URLSearchParams(location.search);
-  if (q.has('stage')) G.startStage(clamp(+q.get('stage') - 1, 0, STAGES.length - 1));
+  // developer shortcut (tests): ?dev&stage=N jumps straight into a stage
+  if (q.has('dev') && q.has('stage')) G.startStage(clamp(+q.get('stage') - 1, 0, STAGES.length - 1));
   let last = performance.now(), acc = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000);

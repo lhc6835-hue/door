@@ -8,7 +8,7 @@ const { chromium, devices } = require('playwright');
     const ctx = await b.newContext({ ...d, viewport: vp, isMobile: true, hasTouch: true });
     const p = await ctx.newPage();
     p.on('pageerror', e => console.log('ERR:', e.message));
-    await p.goto('file://' + require('path').resolve('dist/index.html') + '?stage=1');
+    await p.goto('file://' + require('path').resolve('dist/index.html') + '?dev&stage=1');
     await p.waitForTimeout(500);
     const cdp = await ctx.newCDPSession(p);
     const box = async sel => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, sel);
