@@ -22,6 +22,7 @@
     canvas.style.width = (VW * s) / dpr + 'px'; canvas.style.height = (VH * s) / dpr + 'px';
   }
   Touch.init();
+  Full.init();
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
   resize();
@@ -40,6 +41,7 @@
     last = now;
     Input.poll();
     G.time += dt;
+    if (Input.pressed.full) Full.toggle();
     if (Input.pressed.mute) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
     if (G.scene === 'play') {
       if (!G.trans && !G.paused) {

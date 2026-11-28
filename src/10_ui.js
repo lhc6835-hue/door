@@ -67,6 +67,8 @@ UI.pause = function (ctx, G) {
   ctx.fillStyle = 'rgba(22,18,32,0.6)'; ctx.fillRect(0, 0, VW, VH);
   UI.text(ctx, '잠깐', VW / 2, 52, '#fff', 22, 'center', true);
   const items = ['계속', '처음부터', '스테이지 선택', Sfx.muted ? '소리 켜기' : '소리 끄기'];
+  if (Full.supported()) items.push(Full.active() ? '전체화면 끄기' : '전체화면');
+  const N = items.length;
   items.forEach((s, i) => {
     const y = 92 + i * 20, w = 110, x = VW / 2 - w / 2;
     const hov = UI.hit(x, y - 3, w, 17);
@@ -76,8 +78,8 @@ UI.pause = function (ctx, G) {
     UI.text(ctx, s, VW / 2, y, on ? '#ffe7a3' : 'rgba(255,255,255,0.75)', 11, 'center');
     if (hov && Input.mouse.clicked) { G.pauseSel = i; UI.pauseDo(G); }
   });
-  if (Input.pressed.down) { G.pauseSel = (G.pauseSel + 1) % 4; Sfx.play('select'); }
-  if (Input.pressed.up && !Input.pressed.jump) { G.pauseSel = (G.pauseSel + 3) % 4; Sfx.play('select'); }
+  if (Input.pressed.down) { G.pauseSel = (G.pauseSel + 1) % N; Sfx.play('select'); }
+  if (Input.pressed.up && !Input.pressed.jump) { G.pauseSel = (G.pauseSel + N - 1) % N; Sfx.play('select'); }
   if (Input.pressed.confirm) UI.pauseDo(G);
   else if (Input.pressed.pause) G.paused = false;
 };
@@ -86,7 +88,8 @@ UI.pauseDo = function (G) {
   if (G.pauseSel === 0) G.paused = false;
   else if (G.pauseSel === 1) { G.paused = false; G.restartStage(); }
   else if (G.pauseSel === 2) { G.paused = false; G.go(() => { G.scene = 'select'; G.sel = G.idx % 10; }); }
-  else { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
+  else if (G.pauseSel === 3) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
+  else Full.toggle();
 };
 
 // ---- title ----

@@ -187,6 +187,7 @@ const KEYMAP = {
   restart: ['KeyR'],
   pause: ['Escape', 'KeyP'],
   mute: ['KeyM'],
+  full: ['KeyF'],
 };
 const Input = {
   keys: {}, queue: [], down: {}, pressed: {}, pad: {}, padPrev: {},
@@ -302,6 +303,45 @@ const Touch = {
 KEYMAP.left.push('TouchLeft');
 KEYMAP.right.push('TouchRight');
 KEYMAP.jump.push('TouchJump');
+
+// ---------- fullscreen ----------
+// Browsers only allow fullscreen from a user gesture, so we enter it on the first key/tap
+// and keep out of the way if the player leaves it on purpose.
+const Full = {
+  wanted: true, was: false,
+  active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  supported() { const e = document.documentElement; return !!(e.requestFullscreen || e.webkitRequestFullscreen); },
+  enter() {
+    if (this.active() || !this.supported()) return;
+    const e = document.documentElement;
+    try {
+      const p = e.requestFullscreen ? e.requestFullscreen({ navigationUI: 'hide' }) : e.webkitRequestFullscreen();
+      if (p && p.then) p.then(() => this.lockLandscape()).catch(() => {}); else this.lockLandscape();
+    } catch (err) {}
+  },
+  exit() {
+    try { const p = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  },
+  toggle() { if (this.active()) { this.wanted = false; this.exit(); } else { this.wanted = true; this.enter(); } },
+  lockLandscape() {
+    try { if (Touch.on && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (err) {}
+  },
+  gesture() { if (this.wanted) this.enter(); },
+  init() {
+    const onChange = () => {
+      const a = this.active();
+      if (this.was && !a) this.wanted = false; // the player left fullscreen: respect that
+      this.was = a;
+      window.dispatchEvent(new Event('resize'));
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange);
+    const g = () => this.gesture();
+    window.addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyF') g(); }, true);
+    window.addEventListener('pointerdown', g, true);
+    window.addEventListener('touchend', g, true);
+  },
+};
 
 // ---------- sound: CC0 samples (see CREDITS) + music ----------
 // AUDIO_DATA (name -> base64 mp3) is injected by the build.
@@ -3295,6 +3335,8 @@ UI.pause = function (ctx, G) {
   ctx.fillStyle = 'rgba(22,18,32,0.6)'; ctx.fillRect(0, 0, VW, VH);
   UI.text(ctx, '잠깐', VW / 2, 52, '#fff', 22, 'center', true);
   const items = ['계속', '처음부터', '스테이지 선택', Sfx.muted ? '소리 켜기' : '소리 끄기'];
+  if (Full.supported()) items.push(Full.active() ? '전체화면 끄기' : '전체화면');
+  const N = items.length;
   items.forEach((s, i) => {
     const y = 92 + i * 20, w = 110, x = VW / 2 - w / 2;
     const hov = UI.hit(x, y - 3, w, 17);
@@ -3304,8 +3346,8 @@ UI.pause = function (ctx, G) {
     UI.text(ctx, s, VW / 2, y, on ? '#ffe7a3' : 'rgba(255,255,255,0.75)', 11, 'center');
     if (hov && Input.mouse.clicked) { G.pauseSel = i; UI.pauseDo(G); }
   });
-  if (Input.pressed.down) { G.pauseSel = (G.pauseSel + 1) % 4; Sfx.play('select'); }
-  if (Input.pressed.up && !Input.pressed.jump) { G.pauseSel = (G.pauseSel + 3) % 4; Sfx.play('select'); }
+  if (Input.pressed.down) { G.pauseSel = (G.pauseSel + 1) % N; Sfx.play('select'); }
+  if (Input.pressed.up && !Input.pressed.jump) { G.pauseSel = (G.pauseSel + N - 1) % N; Sfx.play('select'); }
   if (Input.pressed.confirm) UI.pauseDo(G);
   else if (Input.pressed.pause) G.paused = false;
 };
@@ -3314,7 +3356,8 @@ UI.pauseDo = function (G) {
   if (G.pauseSel === 0) G.paused = false;
   else if (G.pauseSel === 1) { G.paused = false; G.restartStage(); }
   else if (G.pauseSel === 2) { G.paused = false; G.go(() => { G.scene = 'select'; G.sel = G.idx % 10; }); }
-  else { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
+  else if (G.pauseSel === 3) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
+  else Full.toggle();
 };
 
 // ---- title ----
@@ -3521,6 +3564,7 @@ UI.trans = function (ctx, G, dt) {
     canvas.style.width = (VW * s) / dpr + 'px'; canvas.style.height = (VH * s) / dpr + 'px';
   }
   Touch.init();
+  Full.init();
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 120));
   resize();
@@ -3539,6 +3583,7 @@ UI.trans = function (ctx, G, dt) {
     last = now;
     Input.poll();
     G.time += dt;
+    if (Input.pressed.full) Full.toggle();
     if (Input.pressed.mute) { Sfx.setMuted(!Sfx.muted); Store.data.muted = Sfx.muted; Store.save(); }
     if (G.scene === 'play') {
       if (!G.trans && !G.paused) {

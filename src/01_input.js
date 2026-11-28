@@ -10,6 +10,7 @@ const KEYMAP = {
   restart: ['KeyR'],
   pause: ['Escape', 'KeyP'],
   mute: ['KeyM'],
+  full: ['KeyF'],
 };
 const Input = {
   keys: {}, queue: [], down: {}, pressed: {}, pad: {}, padPrev: {},
